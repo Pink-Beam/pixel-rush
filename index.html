@@ -2,13 +2,116 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pixel Rush</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#18252b">
+<title>PIXEL RUSH</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#18252b;color:#fff;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
-main{text-align:center;padding:24px}h1{font-size:clamp(2.5rem,10vw,5rem);margin:0;color:#f6d36b;text-shadow:4px 4px #754b36}
-p{color:#cbd5d8}button{border:0;border-radius:12px;padding:14px 28px;background:#e5a84b;color:#241b12;font-size:1.1rem;font-weight:800}
+:root{--ink:#18252b;--panel:#24383a;--cream:#f7e8bd;--gold:#f2bd59;--green:#7cb56b;--red:#d96b5c}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--ink);color:var(--cream);font-family:ui-rounded,system-ui,sans-serif;touch-action:none}
+button,select{font:inherit}button{border:3px solid #6a5038;border-radius:9px;background:var(--gold);color:#30271d;padding:11px 18px;font-weight:900;box-shadow:0 4px 0 #6a5038;cursor:pointer}button:active{transform:translateY(3px);box-shadow:0 1px 0 #6a5038}button.secondary{background:#d8d0ad}button:disabled{opacity:.4}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;background:#243d32}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#topHud{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(680px,94vw);background:#17262beF;border:2px solid #b58b4e;border-radius:10px;padding:8px 12px;box-shadow:0 3px 0 #10191c}
+#progressTrack{height:12px;background:#59615a;border:2px solid #d9c58c;border-radius:20px;position:relative;margin-top:7px}
+#progressFill{height:100%;width:0;background:#e5b34e;border-radius:20px}
+.marker{position:absolute;top:-5px;width:9px;height:20px;border:2px solid #fff;border-radius:4px;transform:translateX(-50%);background:#e36d5e}
+#raceInfo{display:flex;justify-content:space-between;font-size:12px;font-weight:900;gap:10px}
+#status{position:absolute;left:10px;top:85px;background:#17262bdc;border:1px solid #b58b4e;border-radius:8px;padding:7px 10px;font-size:12px}
+#centerMessage{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(48px,14vw,100px);font-weight:1000;color:#fff1b5;text-shadow:5px 5px #563e2c;pointer-events:none}
+#mobileControls{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;display:none;justify-content:space-between;align-items:end;padding:0 20px;pointer-events:none}
+#stick{width:124px;height:124px;border-radius:50%;background:#d9d1b044;border:3px solid #f3e5bd99;position:relative;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;left:35px;top:35px;border-radius:50%;background:#f4d17cdd;border:3px solid #684f35}
+#shove{width:84px;height:84px;border-radius:50%;background:#d96b5c;color:white;border:3px solid #7d3e36;box-shadow:0 5px 0 #7d3e36;pointer-events:auto;touch-action:none}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#102127bb,#102127e8);padding:18px;overflow:auto}
+.panel{width:min(560px,96vw);max-height:94dvh;overflow:auto;background:#294044;border:4px solid #c49b5a;border-radius:16px;padding:clamp(18px,4vw,30px);box-shadow:0 9px 0 #101b1e,0 20px 60px #0008;text-align:center}
+.logo{font-size:clamp(36px,9vw,64px);line-height:1;color:#f5ce75;text-shadow:4px 4px #68452f;letter-spacing:2px;margin:4px 0 8px}
+.sub{color:#c4d0bd;margin:8px 0 22px;font-size:14px}
+.row{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+.choice{background:#d8d0ad;min-width:105px}.choice.active{background:#f2bd59;outline:3px solid #fff1bd}
+h2{margin:8px 0 14px;color:#f5ce75}.hint{font-size:12px;color:#b8c9bd;line-height:1.6}
+#raceCount{font-size:22px;font-weight:900;color:#f5ce75;min-width:32px}
+#resultList{display:grid;gap:7px;margin:16px auto;max-width:340px;text-align:left}
+.result{display:flex;justify-content:space-between;background:#1b3034;padding:9px 12px;border-radius:7px}
+.result:first-child{color:#f5ce75;border:1px solid #f5ce75}
+#toast{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);font-size:11px;color:#c5d2c7;pointer-events:none}
+@media(pointer:coarse){#mobileControls{display:flex}}
 </style>
 </head>
-<body><main><h1>PIXEL RUSH</h1><p>싱글 플레이 레이싱 게임</p><button onclick="alert('게임 준비 중입니다!')">게임 시작</button></main></body>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="topHud"><div id="raceInfo"><span id="stageName">STAGE 1</span><span id="raceClock">00:00</span><span id="placeText">순위 1/8</span></div><div id="progressTrack"><div id="progressFill"></div><div id="markers"></div></div></div>
+ <div id="status">WASD / 방향키 이동 · Space 밀치기</div><div id="centerMessage"></div>
+ <div id="mobileControls"><div id="stick"><div id="nub"></div></div><button id="shove">밀치기</button></div>
+</div>
+<div id="overlay"><div class="panel" id="panel"></div></div>
+<div id="toast">PIXEL RUSH · 싱글 플레이</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let W=innerWidth,H=innerHeight,dpr=1;
+function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const panel=$('panel'),overlay=$('overlay'),hud=$('hud');
+let mode='lobby',difficulty='NORMAL',racerCount=8,stageIndex=0,players=[],camera={x:0,y:0},last=0,raceStart=0,finishers=[],countdown=0,previewAt=0,previewStart=0,keys={},joy={x:0,y:0},stickOn=false;
+const stages=[
+ {name:'초록 들판',length:2600,width:720,bg:'#638c55',road:'#b6a477',obstacles:[[510,230,90,90],[810,440,130,70],[1120,170,75,130],[1450,400,130,85],[1780,230,100,110],[2110,440,130,75],[2380,200,85,120]]},
+ {name:'버섯 숲길',length:3000,width:780,bg:'#416e51',road:'#9b8b68',obstacles:[[470,180,100,130],[750,470,120,85],[1080,280,90,100],[1390,150,130,100],[1710,480,90,140],[2040,250,140,90],[2390,460,110,110],[2730,180,90,120]]},
+ {name:'사막 유적',length:3300,width:820,bg:'#c49a5e',road:'#dfc18b',obstacles:[[550,500,120,100],[880,170,110,130],[1220,460,150,100],[1580,180,100,140],[1940,500,130,100],[2300,170,120,120],[2670,470,140,110],[3000,230,100,130]]}
+];
+const colors=['#e66b5d','#62b7df','#e8c65f','#b38add','#75c58b','#ed9c50','#e58bb1','#c5d4d8'];
+const names=['나','콩이','모모','두부','밤이','초코','보리','루루'];
+function showLobby(){mode='lobby';hud.style.display='none';overlay.style.display='grid';panel.innerHTML=`<div class="logo">PIXEL RUSH</div><div class="sub">작은 레이서들의 대혼전! 결승선까지 달려라.</div><button id="single" style="width:80%;font-size:20px">싱글 플레이</button><p class="hint" style="margin-top:22px">PC: WASD / 방향키 이동 · Space 밀치기<br>모바일: 왼쪽 조이스틱 · 오른쪽 밀치기</p>`; $('single').onclick=showDifficulty}
+function showDifficulty(){panel.innerHTML=`<h2>난이도 선택</h2><p class="sub">AI 레이서의 실력을 선택해 줘.</p><div class="row">${['EASY','NORMAL','HARD','HELL'].map(x=>`<button class="choice ${difficulty===x?'active':''}" data-d="${x}">${x}</button>`).join('')}</div><p class="hint">EASY: 서툰 주행 · NORMAL: 보통 · HARD: 능숙한 주행<br>HELL: 장애물과 상대 움직임을 예측하는 최상급 AI</p><div class="row"><button class="secondary" id="back">뒤로</button><button id="next">스테이지 선택</button></div>`;panel.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{difficulty=b.dataset.d;showDifficulty()});$('back').onclick=showLobby;$('next').onclick=showStages}
+function showStages(){panel.innerHTML=`<h2>스테이지 선택</h2><div class="row" style="display:grid;grid-template-columns:repeat(3,1fr)">${stages.map((s,i)=>`<button class="choice ${stageIndex===i?'active':''}" data-s="${i}">STAGE ${i+1}<br><small>${s.name}</small></button>`).join('')}</div><h2>참가 인원</h2><div class="row"><button class="secondary" id="minus">－</button><span id="raceCount">${racerCount}명</span><button class="secondary" id="plus">＋</button></div><div class="row"><button class="secondary" id="back">뒤로</button><button id="start">경기 시작</button></div><p class="hint">플레이어 1명 + AI ${racerCount-1}명</p>`;panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stageIndex=+b.dataset.s;showStages()});$('minus').onclick=()=>{racerCount=Math.max(4,racerCount-1);showStages()};$('plus').onclick=()=>{racerCount=Math.min(8,racerCount+1);showStages()};$('back').onclick=showDifficulty;$('start').onclick=startPreview}
+showLobby();
+function startPreview(){const s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){players.push({id:i,name:names[i],x:110+(i%4)*36,y:s.width/2-55+Math.floor(i/4)*110,vx:0,vy:0,dir:0,color:colors[i],progress:0,finished:false,finishTime:0,stun:0,shove:0,ai:i>0,skill:0.5})}
+const skills={EASY:.27,NORMAL:.5,HARD:.76,HELL:.98};players.slice(1).forEach(p=>p.skill=skills[difficulty]);mode='preview';overlay.style.display='none';hud.style.display='block';$('stageName').textContent='STAGE '+(stageIndex+1)+' · '+s.name;$('centerMessage').textContent='';previewStart=performance.now();previewAt=0;camera.x=0;camera.y=s.width/2;requestAnimationFrame(loop)}
+function beginCountdown(){mode='countdown';countdown=3;last=performance.now();$('centerMessage').textContent='3';}
+function beginRace(){mode='race';raceStart=performance.now();players.forEach((p,i)=>{p.x=100+(i%4)*34;p.y=stages[stageIndex].width/2-55+Math.floor(i/4)*110;p.vx=p.vy=0;p.progress=0;p.finished=false;p.shove=0});$('centerMessage').textContent='GO!';setTimeout(()=>{if(mode==='race')$('centerMessage').textContent=''},650)}
+function finishRace(){mode='results';hud.style.display='none';overlay.style.display='grid';finishers=players.filter(p=>p.finished).sort((a,b)=>a.finishTime-b.finishTime);const pending=players.filter(p=>!p.finished);const order=[...finishers,...pending];panel.innerHTML=`<div class="logo" style="font-size:42px">FINISH!</div><h2>경기 결과</h2><div id="resultList">${order.map((p,i)=>`<div class="result"><span>${i+1}위 · <b style="color:${p.color}">${p.name}</b></span><span>${p.finished?(p.finishTime/1000).toFixed(2)+'초':'미완주'}</span></div>`).join('')}</div><div class="row"><button class="secondary" id="lobby">로비로</button><button id="next">${stageIndex<stages.length-1?'다음 스테이지':'다시 도전'}</button></div>`;$('lobby').onclick=showLobby;$('next').onclick=()=>{if(stageIndex<stages.length-1)stageIndex++;showStages()}}
+function resetPlayer(p){p.x=100+(p.id%4)*34;p.y=stages[stageIndex].width/2-55+Math.floor(p.id/4)*110;p.vx=p.vy=0;p.stun=450}
+function shove(p){if(p.shove>0||p.finished)return;p.shove=650;const range=65,angle=p.dir;players.forEach(q=>{if(q===p||q.finished)return;let dx=q.x-p.x,dy=q.y-p.y,dist=Math.hypot(dx,dy);let dot=(dx*Math.cos(angle)+dy*Math.sin(angle))/Math.max(1,dist);if(dist<range&&dot>.15){let force=390*(1-dist/range);q.vx+=Math.cos(angle)*force;q.vy+=Math.sin(angle)*force}})}
+function update(dt,now){const s=stages[stageIndex];if(mode==='preview'){let t=Math.min(1,(now-previewStart)/5200);camera.x=t*(s.length-W*.55);camera.y=s.width/2; if(t>=1){beginCountdown()}return}
+if(mode==='countdown'){let n=3-Math.floor((now-last)/850);$('centerMessage').textContent=n>0?String(n):'GO!';if(now-last>=2550)beginRace();return}
+if(mode!=='race')return;
+const elapsed=now-raceStart; $('raceClock').textContent=(elapsed/60000|0).toString().padStart(2,'0')+':'+((elapsed/1000|0)%60).toString().padStart(2,'0');
+players.forEach(p=>{if(p.finished)return;p.shove=Math.max(0,p.shove-dt);p.stun=Math.max(0,p.stun-dt);
+let ax=0,ay=0;if(!p.ai){ax=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+joy.x;ay=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+joy.y;if((keys[' ']||keys.Space)&&!p.shove)shove(p)}
+else {let skill=p.skill,look=150+skill*260,targetX=p.x+look,targetY=s.width/2;let nearest=null,nd=1e9;for(const o of s.obstacles){let ox=o[0]+o[2]/2,oy=o[1]+o[3]/2,d=Math.hypot(ox-p.x,oy-p.y);if(ox>p.x-20&&d<nd){nd=d;nearest=o}}if(nearest&&nd<190+skill*70){let oy=nearest[1]+nearest[3]/2;targetY=oy>p.y?nearest[1]-45:nearest[1]+nearest[3]+45}
+let rival=players.filter(q=>q!==p&&!q.finished&&Math.abs(q.x-p.x)<90).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];if(rival&&skill>.55&&Math.abs(rival.y-p.y)<48&&p.shove<=0&&Math.random()<skill*.025)shove(p);
+let dx=targetX-p.x,dy=targetY-p.y;ax=Math.max(-1,Math.min(1,dx/110));ay=Math.max(-1,Math.min(1,dy/90));if(skill<.4&&Math.random()<.012)ay+=(Math.random()-.5)*1.5}
+let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=p.ai?145+p.skill*110:205;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
+let friction=Math.pow(.0015,dt/1000);p.vx*=friction;p.vy*=friction;let max=p.ai?190+p.skill*115:270;let v=Math.hypot(p.vx,p.vy);if(v>max){p.vx*=max/v;p.vy*=max/v}
+p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(Math.hypot(p.vx,p.vy)>8)p.dir=Math.atan2(p.vy,p.vx);
+if(p.y<32||p.y>s.width-32){p.y=Math.max(32,Math.min(s.width-32,p.y));p.vy*=-.45}
+for(const o of s.obstacles){let cx=Math.max(o[0],Math.min(p.x,o[0]+o[2])),cy=Math.max(o[1],Math.min(p.y,o[1]+o[3]));if(Math.hypot(p.x-cx,p.y-cy)<23){resetPlayer(p);break}}
+if(p.x>=s.length-80){p.finished=true;p.finishTime=now-raceStart;p.progress=1}
+else p.progress=Math.max(0,p.x/s.length);
+});
+for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){let a=players[i],b=players[j];if(a.finished||b.finished)continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>0&&d<36){let push=(36-d)*.5,nx=dx/d,ny=dy/d;a.x-=nx*push;a.y-=ny*push;b.x+=nx*push;b.y+=ny*push;}}
+let me=players[0];camera.x+=(Math.max(0,Math.min(s.length-W*.5,me.x-W*.5))-camera.x)*Math.min(1,dt/120);camera.y+=(Math.max(0,Math.min(s.width-H*.5,me.y-H*.5))-camera.y)*Math.min(1,dt/120);
+$('progressFill').style.width=(me.progress*100)+'%';$('placeText').textContent='순위 '+(1+players.filter(p=>p.progress>me.progress).length)+'/'+players.length;$('markers').innerHTML=players.map(p=>`<i class="marker" style="left:${p.progress*100}%;background:${p.color}"></i>`).join('');
+if(players.every(p=>p.finished)||elapsed>180000)finishRace();
+}
+function draw(now){const s=stages[stageIndex]||stages[0];ctx.clearRect(0,0,W,H);if(mode==='lobby'||mode==='results'){drawBackdrop();return}
+if(mode==='preview'){let t=Math.min(1,(now-previewStart)/5200);camera.x=t*(s.length-W*.7);camera.y=s.width/2}
+ctx.save();ctx.translate(-camera.x,-camera.y);ctx.fillStyle=s.bg;ctx.fillRect(0,0,s.length,s.width);
+for(let x=0;x<s.length;x+=64)for(let y=0;y<s.width;y+=64){ctx.fillStyle=((x/64+y/64|0)%2)?'#ffffff08':'#101d1808';ctx.fillRect(x,y,64,64)}
+ctx.fillStyle=s.road;ctx.fillRect(0,24,s.length,s.width-48);ctx.strokeStyle='#f5e8c0';ctx.lineWidth=5;ctx.setLineDash([22,20]);ctx.beginPath();ctx.moveTo(0,s.width/2);ctx.lineTo(s.length,s.width/2);ctx.stroke();ctx.setLineDash([]);
+s.obstacles.forEach((o,i)=>{ctx.fillStyle='#314238';ctx.fillRect(o[0]+7,o[1]+9,o[2],o[3]);ctx.fillStyle=i%2?'#4b754a':'#597e50';ctx.fillRect(...o);ctx.fillStyle='#8eaa65';ctx.fillRect(o[0]+8,o[1]+8,o[2]-16,9);ctx.fillStyle='#d5bd82';ctx.fillRect(o[0]+o[2]*.35,o[1]+o[3]*.3,10,10)});
+ctx.fillStyle='#f3d477';ctx.fillRect(65,25,12,s.width-50);ctx.fillStyle='#fff';ctx.fillRect(s.length-80,25,12,s.width-50);for(let y=25;y<s.width-25;y+=24)for(let x=s.length-80;x<s.length-68;x+=12){ctx.fillStyle=((y/24|0)%2)?'#222':'#fff';ctx.fillRect(x,y,12,12)}
+players.forEach(p=>drawRacer(p));ctx.restore();
+if(mode==='preview'){ctx.fillStyle='#14272bd9';ctx.fillRect(W/2-130,16,260,42);ctx.fillStyle='#ffe6a0';ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.fillText('코스 미리보기',W/2,43)}
+}
+function drawRacer(p){ctx.save();ctx.translate(p.x,p.y);ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(0,15,16,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=p.color;ctx.fillRect(-11,-13,22,27);ctx.fillStyle='#f0c89c';ctx.fillRect(-9,-24,18,15);ctx.fillStyle='#44352b';ctx.fillRect(-10,-26,20,6);ctx.fillStyle='#fff';ctx.fillRect(2,-19,3,3);ctx.fillStyle='#263638';ctx.fillRect(-9,11,7,8);ctx.fillRect(3,11,7,8);if(p.id===0){ctx.strokeStyle='#fff4a8';ctx.lineWidth=2;ctx.strokeRect(-14,-29,28,43)}ctx.restore();ctx.fillStyle='#fff';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(p.name,p.x,p.y-34)}
+function drawBackdrop(){ctx.fillStyle='#31543e';ctx.fillRect(0,0,W,H);for(let i=0;i<70;i++){let x=(i*137)%W,y=(i*83)%H;ctx.fillStyle=i%2?'#456e4a':'#52794c';ctx.fillRect(x,y,18,18)}}
+function loop(now){let dt=Math.min(40,now-(last||now));last=now;update(dt,now);draw(now);if(mode==='preview'||mode==='countdown'||mode==='race')requestAnimationFrame(loop)}
+addEventListener('keydown',e=>{keys[e.key]=true;if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);addEventListener('blur',()=>keys={});
+const stick=$('stick'),nub=$('nub');function joyMove(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),m=Math.hypot(dx,dy),lim=38;if(m>lim){dx=dx/m*lim;dy=dy/m*lim}joy.x=dx/lim;joy.y=dy/lim;nub.style.transform=`translate(${dx}px,${dy}px)`}
+stick.addEventListener('pointerdown',e=>{stickOn=true;stick.setPointerCapture(e.pointerId);joyMove(e)});stick.addEventListener('pointermove',e=>{if(stickOn)joyMove(e)});function joyEnd(){stickOn=false;joy={x:0,y:0};nub.style.transform=''}stick.addEventListener('pointerup',joyEnd);stick.addEventListener('pointercancel',joyEnd);$('shove').addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='race')shove(players[0])});
+})();
+</script>
+</body>
 </html>
