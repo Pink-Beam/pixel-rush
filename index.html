@@ -125,6 +125,7 @@ button.secondary,.choice{background:linear-gradient(180deg,#f0e6c7,#c8bd9a);bord
 </div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
 <div id="toast">PIXEL RUSH · 싱글 플레이</div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (()=>{
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),$=id=>document.getElementById(id);
@@ -172,6 +173,7 @@ let W=innerWidth,H=innerHeight,dpr=1;
 function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2.5);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true}
 addEventListener('resize',resize);resize();
 const panel=$('panel'),overlay=$('overlay'),hud=$('hud');
+let net={peer:null,role:null,code:'',connections:[],roster:[],localId:0,ready:false,lastSend:0,started:false,hostConn:null,pendingDash:false};
 let mode='lobby',difficulty='NORMAL',racerCount=8,stageIndex=0,players=[],camera={x:0,y:0,zoom:0.62},last=0,raceStart=0,countdownStart=0,finishers=[],keys={},joy={x:0,y:0},stickOn=false,mapVisible=true,mapOptionEnabled=true,distanceVisible=true,pausedFrom='race',pauseStarted=0,settingsTab='화면';
 const themes=[
 ['초록 들판','#638c55','#b6a477','field'],['버섯 숲 미로','#416e51','#9b8b68','forest'],['모래 협곡','#c49a5e','#dfc18b','desert'],['얼음 호수','#80b8c5','#d7e1d8','ice'],['용암 분화구','#854b3f','#b98a65','lava'],
@@ -247,7 +249,79 @@ const stages=[];for(let tier=0;tier<4;tier++)for(let i=0;i<30;i++)stages.push(ma
 function pointAt(s,d){const a=s.path;if(d<=0)return {x:a[0].x,y:a[0].y,tx:a[1].x-a[0].x,ty:a[1].y-a[0].y};if(d>=s.length){let p=a[a.length-1],q=a[a.length-2];return {x:p.x,y:p.y,tx:p.x-q.x,ty:p.y-q.y}}let lo=1;while(lo<a.length&&a[lo].d<d)lo++;let p=a[lo-1],q=a[lo],t=(d-p.d)/(q.d-p.d);return {x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t,tx:q.x-p.x,ty:q.y-p.y}}
 function projectPath(s,x,y,hint=null,range=Infinity){let best={dist:1e9,d:hint??0,x:0,y:0},bestScore=Infinity;for(let i=1;i<s.path.length;i++){let a=s.path[i-1],b=s.path[i],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy,seg=Math.sqrt(l2),mid=(a.d+b.d)*.5;if(hint!==null&&Math.abs(mid-hint)>range+seg)continue;let t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/l2)),px=a.x+dx*t,py=a.y+dy*t,dist=Math.hypot(x-px,y-py),d=a.d+seg*t,score=dist+(hint===null?0:Math.abs(d-hint)*.075);if(score<bestScore){bestScore=score;best={dist,d,x:px,y:py,tx:dx,ty:dy}}}return best}
 function pathHalfWidth(s,d){let half=69;for(const section of s.narrowSections||[]){const fade=38,from=Math.max(0,Math.min(1,(d-section.start)/fade)),to=Math.max(0,Math.min(1,(section.end-d)/fade)),smooth=x=>x*x*(3-2*x),blend=Math.min(smooth(from),smooth(to));half+=(section.width/2-69)*blend}return half}
-function showLobby(){mode='lobby';hud.style.display='none';overlay.style.display='grid';panel.innerHTML='<div class="logo">PIXEL RUSH</div><div class="sub">복잡한 미로 코스를 돌파하고 결승선까지 달려라!</div><button id="single" style="width:80%;font-size:20px">싱글 플레이</button><p class="hint" style="margin-top:22px">PC: WASD / 방향키 이동 · 레이서와 접촉 시 서로 밀림<br>모바일: 왼쪽 조이스틱으로 이동</p>';$('single').onclick=()=>{initAudio();sfx('menu');showDifficulty()}}
+
+function netSend(c,d){try{if(c&&c.open)c.send(d)}catch(e){}}
+function netBroadcast(d){net.connections.forEach(c=>netSend(c,d))}
+function netReset(){try{net.connections.forEach(c=>c.close())}catch(e){}try{if(net.peer)net.peer.destroy()}catch(e){}net={peer:null,role:null,code:'',connections:[],roster:[],localId:0,ready:false,lastSend:0,started:false,hostConn:null,pendingDash:false}}
+function netRoomRender(){
+ const host=net.role==='host';
+ panel.innerHTML='<div class="logo" style="font-size:38px">ONLINE ROOM</div><div class="sub">방 코드</div><div style="font-size:clamp(38px,10vw,54px);font-weight:1000;letter-spacing:9px;color:#f3d477;margin:12px 0">'+net.code+'</div><button class="secondary" id="copyRoom" style="width:100%">방 코드 복사</button><h2 style="margin-top:20px">참가자 '+net.roster.length+'/8</h2><div style="display:grid;gap:8px;margin:12px 0">'+net.roster.map((p,i)=>'<div class="result"><span>'+(i===0?'👑 ':'')+p.name+'</span><b>'+(i===0?'방장':p.ready?'준비 완료':'대기 중')+'</b></div>').join('')+'</div><p class="hint">'+(host?'2명 이상 모이면 경기를 시작할 수 있어.':'방장이 시작할 때까지 기다려줘.')+'</p><div class="row"><button class="secondary" id="leaveRoom">나가기</button>'+(host?'<button id="startOnline" '+(net.roster.length<2?'disabled':'')+'>경기 시작</button>':'<button id="readyOnline">'+(net.ready?'준비 취소':'준비 완료')+'</button>')+'</div>';
+ $('copyRoom').onclick=()=>{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(net.code).then(()=>alert('방 코드가 복사됐어.')).catch(()=>alert('방 코드: '+net.code));else alert('방 코드: '+net.code)};
+ $('leaveRoom').onclick=()=>{netReset();showLobby()};
+ if(host)$('startOnline').onclick=netStart;
+ else $('readyOnline').onclick=()=>{net.ready=!net.ready;netSend(net.hostConn,{type:'ready',ready:net.ready});netRoomRender()};
+}
+function netHostRefresh(){netBroadcast({type:'room',roster:net.roster.map(p=>({id:p.id,name:p.name,ready:p.ready}))});netRoomRender()}
+function netHostConn(c){
+ net.connections.push(c);
+ c.on('data',d=>{
+  if(!d||typeof d!=='object')return;
+  if(d.type==='hello'){
+   if(net.roster.length>=8){netSend(c,{type:'error',message:'방이 가득 찼어.'});c.close();return}
+   const id=net.roster.length;c.__slot=id;net.roster.push({id,name:String(d.name||('플레이어 '+(id+1))).slice(0,12),ready:false,conn:c});
+   netSend(c,{type:'welcome',slot:id,roster:net.roster.map(p=>({id:p.id,name:p.name,ready:p.ready}))});netHostRefresh();
+  }else if(d.type==='ready'&&Number.isInteger(c.__slot)){const p=net.roster[c.__slot];if(p){p.ready=!!d.ready;netHostRefresh()}}
+  else if(d.type==='input'&&Number.isInteger(c.__slot)&&players[c.__slot]){
+   const p=players[c.__slot];p.remoteInput={x:Math.max(-1,Math.min(1,Number(d.x)||0)),y:Math.max(-1,Math.min(1,Number(d.y)||0))};
+   if(d.dash&&!p.remoteDashLatch&&p.dashCooldown<=0){p.remoteDashLatch=true;p.dashCooldown=10000;p.dashTime=520;const a=Math.hypot(p.vx,p.vy)>35?Math.atan2(p.vy,p.vx):p.dir;p.vx+=Math.cos(a)*360;p.vy+=Math.sin(a)*360}
+   if(!d.dash)p.remoteDashLatch=false;
+  }
+ });
+ c.on('close',()=>{if(!net.started&&Number.isInteger(c.__slot)){net.roster=net.roster.filter(p=>p.conn!==c);net.roster.forEach((p,i)=>p.id=i);netHostRefresh()}});
+}
+function netCreate(){
+ netReset();net.role='host';net.roster=[{id:0,name:'방장',ready:true}];
+ const code=String(10000+Math.floor(Math.random()*90000));net.code=code;
+ if(!window.Peer){alert('온라인 연결 모듈을 불러오지 못했어. 새로고침해줘.');netReset();return}
+ const peer=new Peer(code,{debug:0});net.peer=peer;
+ peer.on('open',id=>{net.code=id;peer.on('connection',netHostConn);netRoomRender()});
+ peer.on('error',e=>{alert('방 생성 실패: '+(e.message||e.type));netReset();showLobby()});
+ peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+}
+function netJoin(code){
+ if(code.length!==5||[...code].some(c=>c<'0'||c>'9')){alert('숫자 5자리 방 코드를 입력해줘.');return}
+ netReset();net.role='client';net.code=code;
+ if(!window.Peer){alert('온라인 연결 모듈을 불러오지 못했어.');netReset();return}
+ const peer=new Peer(undefined,{debug:0});net.peer=peer;
+ peer.on('open',()=>{const c=peer.connect(code,{reliable:true});net.hostConn=c;c.on('open',()=>netSend(c,{type:'hello',name:'플레이어'}));c.on('data',netClientData);c.on('error',()=>{alert('방 연결에 실패했어. 코드를 확인해줘.');netReset();showLobby()});c.on('close',()=>{if(net.role==='client'&&!net.started){alert('방 연결이 종료됐어.');netReset();showLobby()}})});
+ peer.on('error',e=>{alert('접속 실패: '+(e.message||e.type));netReset();showLobby()});
+}
+function netBuild(){
+ players=net.roster.map((r,i)=>{const q=spawnPoint(stages[stageIndex],i);return{id:i,name:r.name,x:q.x,y:q.y,vx:0,vy:0,dir:0,spawnLane:q.lane||0,color:colors[i%colors.length],progress:0,pathPos:q.d,finished:false,finishTime:0,stun:0,knockbackTime:0,ai:false,skill:1,dashCooldown:0,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.7,aiLane:0,remote:i!==net.localId,remoteInput:{x:0,y:0}}});racerCount=players.length;
+}
+function netClientData(d){
+ if(!d||typeof d!=='object')return;
+ if(d.type==='error'){alert(d.message);netReset();showLobby();return}
+ if(d.type==='welcome'||d.type==='room'){net.roster=d.roster||net.roster;if(d.type==='welcome')net.localId=d.slot;netRoomRender()}
+ if(d.type==='start'){net.roster=d.roster;net.localId=d.slot;difficulty=d.difficulty;stageIndex=d.stageIndex;net.started=true;netBuild();mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent='ONLINE · '+difficulty+' · '+String(stageIndex%30+1).padStart(2,'0');camera.x=players[net.localId].x;camera.y=players[net.localId].y;camera.zoom=mobileCamera();last=performance.now();requestAnimationFrame(loop)}
+ if(d.type==='snapshot'&&net.started){const old=mode;mode=d.mode;if(d.players)players=d.players.map(p=>({...p,ai:false,remote:p.id!==net.localId}));if(mode==='race')updateObstacles(stages[stageIndex],d.now);if(mode==='results'&&old!=='results')finishRace()}
+}
+function netStart(){
+ if(net.role!=='host'||net.roster.length<2)return;
+ net.started=true;net.roster.forEach((p,i)=>{p.id=i;p.ready=true});
+ netBroadcast({type:'start',slot:0,roster:net.roster.map(p=>({id:p.id,name:p.name,ready:true})),difficulty,stageIndex});
+ netBuild();mode='countdown';countdownStart=performance.now();overlay.style.display='none';hud.style.display='block';$('stageName').textContent='ONLINE · '+difficulty+' · '+String(stageIndex%30+1).padStart(2,'0');camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();last=performance.now();requestAnimationFrame(loop);
+}
+function netSnapshot(now){
+ if(net.role!=='host'||!net.started||now-net.lastSend<50)return;net.lastSend=now;
+ netBroadcast({type:'snapshot',mode,now,players:players.map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,vx:p.vx,vy:p.vy,dir:p.dir,color:p.color,progress:p.progress,pathPos:p.pathPos,finished:p.finished,finishTime:p.finishTime,dashCooldown:p.dashCooldown,dashTime:p.dashTime,checkpointD:p.checkpointD,checkpointIndex:p.checkpointIndex,stun:p.stun,knockbackTime:p.knockbackTime}))});
+}
+function netInput(now){
+ if(net.role!=='client'||!net.started||now-net.lastSend<33)return;net.lastSend=now;
+ netSend(net.hostConn,{type:'input',x:(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+joy.x,y:(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+joy.y,dash:net.pendingDash||!!keys.Shift});net.pendingDash=false;
+}
+
+function showLobby(){if(net.role)netReset();mode='lobby';hud.style.display='none';overlay.style.display='grid';panel.innerHTML='<div class="logo">PIXEL RUSH</div><div class="sub">복잡한 미로 코스를 돌파하고 결승선까지 달려라!</div><button id="single" style="width:100%;font-size:20px">싱글 플레이</button><div class="row" style="margin-top:10px"><button id="createOnline">온라인 방 만들기</button><button class="secondary" id="joinOnline">방 코드 참가</button></div><p class="hint" style="margin-top:18px">온라인 멀티플레이 · 숫자 5자리 방 코드 · 최대 8명</p><p class="hint">PC: WASD / 방향키 이동 · Shift 대쉬<br>모바일: 왼쪽 조이스틱 · 오른쪽 아래 대쉬</p>';$('single').onclick=()=>{initAudio();sfx('menu');showDifficulty()};$('createOnline').onclick=()=>{initAudio();netCreate()};$('joinOnline').onclick=()=>{panel.innerHTML='<h2>방 코드 참가</h2><p class="sub">친구에게 받은 숫자 5자리를 입력해줘.</p><input id="roomCodeInput" inputmode="numeric" maxlength="5" placeholder="숫자 5자리" style="font-size:28px;text-align:center;letter-spacing:8px;width:100%;padding:14px;border-radius:12px"><div class="row"><button class="secondary" id="joinBack">뒤로</button><button id="joinConfirm">참가하기</button></div>';$('joinBack').onclick=showLobby;$('joinConfirm').onclick=()=>netJoin($('roomCodeInput').value.trim())}}
 function showDifficulty(){panel.innerHTML='<h2>난이도 선택</h2><p class="sub">각 난이도마다 서로 다른 30개 미로 코스!</p><div class="row">'+tierNames.map(x=>'<button class="choice '+(difficulty===x?'active':'')+'" data-d="'+x+'">'+x+'</button>').join('')+'</div><p class="hint">뒤로 갈수록 길이 복잡해지고, 장애물과 움직이는 함정이 늘어나.</p><div class="row"><button class="secondary" id="back">뒤로</button><button id="next">스테이지 선택</button></div>';panel.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{difficulty=b.dataset.d;stageIndex=tierOffset();showDifficulty()});$('back').onclick=showLobby;$('next').onclick=showStages}
 function showStages(){const panelScroll=panel.scrollTop,gridScroll=panel.querySelector('.stageGrid')?.scrollTop||0;let off=tierOffset();if(stageIndex<off||stageIndex>=off+30)stageIndex=off;let list=stages.slice(off,off+30);panel.innerHTML='<h2>'+difficulty+' · STAGE 01–30</h2><p class="hint">각 스테이지는 서로 다른 미로 경로와 함정 배치를 사용해.</p><div class="row stageGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:38vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain">'+list.map((s,i)=>'<button class="choice '+(stageIndex===off+i?'active':'')+'" data-s="'+(off+i)+'">STAGE '+String(i+1).padStart(2,'0')+'<br><small>'+s.name+'</small></button>').join('')+'</div><h2>참가 인원</h2><div class="row"><button class="secondary" id="minus">－</button><span id="raceCount">'+racerCount+'명</span><button class="secondary" id="plus">＋</button></div><div class="row"><button class="secondary" id="back">뒤로</button><button id="start">경기 시작</button></div><p class="hint">플레이어 1명 + AI '+(racerCount-1)+'명</p>';panel.scrollTop=panelScroll;const stageGrid=panel.querySelector('.stageGrid');if(stageGrid)stageGrid.scrollTop=gridScroll;panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stageIndex=+b.dataset.s;showStages()});$('minus').onclick=()=>{racerCount=Math.max(2,racerCount-1);showStages()};$('plus').onclick=()=>{racerCount=Math.min(8,racerCount+1);showStages()};$('back').onclick=showDifficulty;$('start').onclick=startGame}
 const colors=['#e66b5d','#62b7df','#e8c65f','#b38add','#75c58b','#ed9c50','#e58bb1','#c5d4d8'],names=['나','콩이','모모','두부','밤이','초코','보리','루루'];
@@ -299,10 +373,10 @@ function updateObstacles(s,now){
   }
  }
 }
-function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-Math.floor((now-countdownStart)/850);$('centerMessage').textContent=n>0?String(n):'GO!';if(n!==lastCountdownSfx&&n>0){sfx('count');lastCountdownSfx=n}if(now-countdownStart>=2550){sfx('go');beginRace()}return}if(mode!=='race')return;
+function update(dt,now){if(net.role==='client')return;let s=stages[stageIndex];if(mode==='countdown'){let n=3-Math.floor((now-countdownStart)/850);$('centerMessage').textContent=n>0?String(n):'GO!';if(n!==lastCountdownSfx&&n>0){sfx('count');lastCountdownSfx=n}if(now-countdownStart>=2550){sfx('go');beginRace()}return}if(mode!=='race')return;
  updateObstacles(s,now);let elapsed=now-raceStart;$('raceClock').textContent=(elapsed/60000|0).toString().padStart(2,'0')+':'+((elapsed/1000|0)%60).toString().padStart(2,'0');
  players.forEach(p=>{if(p.finished)return;p.stun=Math.max(0,p.stun-dt);p.knockbackTime=Math.max(0,(p.knockbackTime||0)-dt);p.dashCooldown=Math.max(0,(p.dashCooldown||0)-dt);p.dashTime=Math.max(0,(p.dashTime||0)-dt);let ax=0,ay=0;
- if(!p.ai){ax=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+joy.x;ay=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+joy.y}
+ if(!p.ai){const v=p.remote?(p.remoteInput||{x:0,y:0}):{x:(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+joy.x,y:(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+joy.y};ax=v.x;ay=v.y}
  else{
   // 코스 진행 방향과 장애물 도달 예상 시점을 함께 평가한다.
   const look=760+p.skill*420,here=projectPath(s,p.x,p.y,p.pathPos,300);
@@ -402,7 +476,7 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
  if(p.pathPos>=s.length-30){p.finished=true;p.finishTime=now-raceStart;p.progress=1}else p.progress=p.pathPos/s.length;
  });
  for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){let a=players[i],b=players[j];if(a.finished||b.finished)continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<30){if((a.id===0||b.id===0)&&now-lastCollisionSfx>145){sfx('collision');lastCollisionSfx=now}let nx=d?dx/d:(i%2?1:-1),ny=d?dy/d:0,overlap=30-d;a.x-=nx*overlap*.5;a.y-=ny*overlap*.5;b.x+=nx*overlap*.5;b.y+=ny*overlap*.5;let rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;const aDashing=a.dashTime>0,bDashing=b.dashTime>0;if(rel < -8||aDashing||bDashing){let impulse=Math.max(95,Math.min(180,Math.max(0,-rel)*1.25));if(aDashing||bDashing)impulse=Math.max(150,impulse);let aMul=(aDashing&&bDashing)?3:(aDashing?0:(bDashing?3:1));let bMul=(aDashing&&bDashing)?3:(bDashing?0:(aDashing?3:1));a.knockbackTime=110;b.knockbackTime=110;if(aDashing){a.vx=0;a.vy=0}else{a.vx-=nx*impulse*aMul;a.vy-=ny*impulse*aMul}if(bDashing){b.vx=0;b.vy=0}else{b.vx+=nx*impulse*bMul;b.vy+=ny*impulse*bMul}}}}
- let me=players[0];let halfW=W/(2*camera.zoom),halfH=H/(2*camera.zoom);let targetX=Math.max(halfW,Math.min(s.width-halfW,me.x)),targetY=Math.max(halfH,Math.min(s.height-halfH,me.y));camera.x+=(targetX-camera.x)*(1-Math.exp(-dt/850));camera.y+=(targetY-camera.y)*(1-Math.exp(-dt/850));camera.zoom+=(mobileCamera()-camera.zoom)*(1-Math.exp(-dt/850));$('progressFill').style.width=(me.progress*100)+'%';$('distanceHud').textContent='이동 거리 '+Math.max(0,Math.round(me.pathPos))+' m';$('distanceHud').style.display=distanceVisible?'block':'none';$('placeText').textContent='순위 '+(1+players.filter(p=>p.progress>me.progress).length)+'/'+players.length;$('markers').innerHTML=players.map(p=>'<i class="marker" style="left:'+p.progress*100+'%;background:'+p.color+'"></i>').join('');const cd=players[0]?.dashCooldown||0,angle=(cd/10000)*360;const db=$('dashButton'),dh=$('dashHud');if(db){db.classList.toggle('cooldown',cd>0);db.style.setProperty('--cooldown-angle',angle+'deg');$('dashButtonTime').textContent=cd>0?(cd/1000).toFixed(1)+'s':'대쉬'}if(dh){dh.style.setProperty('--cooldown-angle',angle+'deg');$('dashHudTime').textContent=cd>0?(cd/1000).toFixed(1)+'s':'READY'}if(players.some(p=>p.finished)||elapsed>240000)finishRace()
+ let me=players[net.role==='client'?net.localId:0]||players[0];let halfW=W/(2*camera.zoom),halfH=H/(2*camera.zoom);let targetX=Math.max(halfW,Math.min(s.width-halfW,me.x)),targetY=Math.max(halfH,Math.min(s.height-halfH,me.y));camera.x+=(targetX-camera.x)*(1-Math.exp(-dt/850));camera.y+=(targetY-camera.y)*(1-Math.exp(-dt/850));camera.zoom+=(mobileCamera()-camera.zoom)*(1-Math.exp(-dt/850));$('progressFill').style.width=(me.progress*100)+'%';$('distanceHud').textContent='이동 거리 '+Math.max(0,Math.round(me.pathPos))+' m';$('distanceHud').style.display=distanceVisible?'block':'none';$('placeText').textContent='순위 '+(1+players.filter(p=>p.progress>me.progress).length)+'/'+players.length;$('markers').innerHTML=players.map(p=>'<i class="marker" style="left:'+p.progress*100+'%;background:'+p.color+'"></i>').join('');const cd=players[0]?.dashCooldown||0,angle=(cd/10000)*360;const db=$('dashButton'),dh=$('dashHud');if(db){db.classList.toggle('cooldown',cd>0);db.style.setProperty('--cooldown-angle',angle+'deg');$('dashButtonTime').textContent=cd>0?(cd/1000).toFixed(1)+'s':'대쉬'}if(dh){dh.style.setProperty('--cooldown-angle',angle+'deg');$('dashHudTime').textContent=cd>0?(cd/1000).toFixed(1)+'s':'READY'}if(players.some(p=>p.finished)||elapsed>240000)finishRace()
 }
 const terrainTexture=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#79a957';g.fillRect(0,0,256,256);let seed=92741;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};for(let i=0;i<1800;i++){const x=rnd()*256,y=rnd()*256,r=1+rnd()*3;g.fillStyle=rnd()>.5?'rgba(190,220,125,.28)':'rgba(35,86,39,.18)';g.beginPath();g.ellipse(x,y,r*1.7,r,rnd()*Math.PI,0,Math.PI*2);g.fill()}for(let i=0;i<38;i++){const x=rnd()*256,y=rnd()*256;g.fillStyle='rgba(37,91,38,.32)';g.beginPath();g.arc(x,y,3+rnd()*5,0,Math.PI*2);g.fill();g.fillStyle=rnd()>.5?'#f7e9a5':'#f4f0d8';g.beginPath();g.arc(x-2,y-1,1.8,0,Math.PI*2);g.arc(x+2,y+1,1.8,0,Math.PI*2);g.fill();g.fillStyle='#e6a0a0';g.beginPath();g.arc(x,y-3,1.4,0,Math.PI*2);g.fill()}return c})();
 const asphaltTexture=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#b99565';g.fillRect(0,0,256,256);let seed=4817;const rnd=()=>{seed=(seed*1103515245+12345)>>>0;return seed/4294967296};for(let i=0;i<1100;i++){const x=rnd()*256,y=rnd()*256,r=1+rnd()*3;g.fillStyle=rnd()>.5?'rgba(245,218,164,.48)':'rgba(111,76,43,.22)';g.beginPath();g.ellipse(x,y,r*1.4,r,rnd()*Math.PI,0,Math.PI*2);g.fill()}for(let y=12;y<256;y+=32){g.strokeStyle='rgba(100,69,42,.12)';g.lineWidth=1;g.beginPath();g.moveTo(0,y);g.lineTo(256,y);g.stroke()}return c})();
@@ -545,8 +619,8 @@ function drawRacer(p){
  ctx.save();ctx.font='700 10px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(p.name,p.x,p.y-39);ctx.fillStyle='#fff';ctx.fillText(p.name,p.x,p.y-19);ctx.restore();
 }
 function drawBackdrop(){const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#24372d');g.addColorStop(.48,'#52684b');g.addColorStop(1,'#182b24');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.globalAlpha=.8;ctx.fillStyle=ctx.createPattern(terrainTexture,'repeat');ctx.fillRect(0,0,W,H);ctx.restore();const glow=ctx.createRadialGradient(W*.52,H*.34,10,W*.52,H*.34,Math.max(W,H)*.8);glow.addColorStop(0,'rgba(255,229,170,.17)');glow.addColorStop(1,'rgba(0,0,0,.58)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H)}
-function loop(now){let dt=Math.min(40,now-(last||now));last=now;update(dt,now);draw(now);if(mode==='countdown'||mode==='race')requestAnimationFrame(loop)}
-function activateDash(p=players[0]){if(mode!=='race'||!p||p.finished||(p.dashCooldown||0)>0)return;initAudio();sfx('dash');p.dashCooldown=10000;p.dashTime=520;let dir=Math.hypot(p.vx,p.vy)>35?Math.atan2(p.vy,p.vx):p.dir;p.vx+=Math.cos(dir)*360;p.vy+=Math.sin(dir)*360}addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat){if(mode==='race'||mode==='countdown')pauseGame();else if(mode==='paused')resumeGame();e.preventDefault();return}if(e.key==='Shift'&&!e.repeat){activateDash();e.preventDefault()}keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);addEventListener('blur',()=>keys={});
+function loop(now){let dt=Math.min(40,now-(last||now));last=now;update(dt,now);if(net.role==='host')netSnapshot(now);if(net.role==='client')netInput(now);draw(now);if(mode==='countdown'||mode==='race')requestAnimationFrame(loop)}
+function activateDash(p=players[net.role==='client'?net.localId:0]){if(net.role==='client'){net.pendingDash=true;return}if(mode!=='race'||!p||p.finished||(p.dashCooldown||0)>0)return;initAudio();sfx('dash');p.dashCooldown=10000;p.dashTime=520;let dir=Math.hypot(p.vx,p.vy)>35?Math.atan2(p.vy,p.vx):p.dir;p.vx+=Math.cos(dir)*360;p.vy+=Math.sin(dir)*360}addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat){if(mode==='race'||mode==='countdown')pauseGame();else if(mode==='paused')resumeGame();e.preventDefault();return}if(e.key==='Shift'&&!e.repeat){activateDash();e.preventDefault()}keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);addEventListener('blur',()=>keys={});
 const stick=$('stick'),nub=$('nub');let activeStickPointer=null,stickCaptureTarget=null;
 function joyMove(e){
  const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
