@@ -234,7 +234,10 @@ function makeMaze(seed,tier,number,theme){
  for(let i=0;i<obstacleCount;i++){
   let d=length*(.055+(i+.5)/obstacleCount*.89),pt=pointAt(stage,d),side=rand()<.5?-1:1,pick=rand()*totalWeight,type=availableHazards[0];
   for(let j=0;j<availableHazards.length;j++){pick-=weights[j];if(pick<=0){type=availableHazards[j];break}}
-  stage.obstacles.push({d,offset:side*(28+rand()*44),type,phase:rand()*Math.PI*2,period:type==='electric'?1900+rand()*700:type==='laser'?2400+rand()*900:type==='missile'||type==='falling'?3000+rand()*1200:1300+rand()*1100,r:14+tier*2,x:pt.x,y:pt.y,x2:pt.x,y2:pt.y,active:true,warning:false,impactX:pt.x,impactY:pt.y,dir:side,force:40+rand()*45});
+  // 좁은 협로 안에는 중앙을 막는 회전 장애물을 배치하지 않고 점멸 레이저만 허용한다.
+  const inNarrow=narrowSections.some(section=>d>=section.start&&d<=section.end);
+  if(inNarrow)type='laser';
+  stage.obstacles.push({d,offset:inNarrow?0:side*(28+rand()*44),type,phase:rand()*Math.PI*2,period:type==='electric'?1900+rand()*700:type==='laser'?2400+rand()*900:type==='missile'||type==='falling'?3000+rand()*1200:1300+rand()*1100,r:14+tier*2,x:pt.x,y:pt.y,x2:pt.x,y2:pt.y,active:true,warning:false,impactX:pt.x,impactY:pt.y,dir:side,force:40+rand()*45});
  }
  return stage
 }
