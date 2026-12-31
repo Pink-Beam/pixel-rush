@@ -304,158 +304,87 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
  players.forEach(p=>{if(p.finished)return;p.stun=Math.max(0,p.stun-dt);p.knockbackTime=Math.max(0,(p.knockbackTime||0)-dt);p.dashCooldown=Math.max(0,(p.dashCooldown||0)-dt);p.dashTime=Math.max(0,(p.dashTime||0)-dt);let ax=0,ay=0;
  if(!p.ai){ax=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+joy.x;ay=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+joy.y}
  else{
-  // 난이도별 판단 거리: 높은 난이도일수록 더 멀리 보고 장애물/코너를 예측한다.
-  const look=420+p.skill*760;
-  let lane=0,nearestHazard=null,hazardAhead=Infinity,hazardSide=0;
-  // 각 AI는 서로 다른 주행 성향과 차선 목표를 유지하며, 일정 시간마다 추월·안전 주행 라인을 바꾼다.
-  if(now>=p.aiLaneChangeAt){const style=(p.id%4);const bias=style===0?-1:style===1?1:(Math.random()-.5)*.9;p.aiLaneTarget=bias*(24+Math.random()*38);p.aiLaneChangeAt=now+950+Math.random()*2300}
-  p.aiWanderPhase+=dt*(.00075+(p.id%3)*.00013);const desiredLane=p.aiLaneTarget+Math.sin(p.aiWanderPhase)*9;p.aiLane+=(desiredLane-p.aiLane)*(1-Math.exp(-dt/720));lane=p.aiLane;
-  const here=projectPath(s,p.x,p.y,p.pathPos,260);
-  // 경로 진행 방향 기준으로 가까운 장애물을 찾는다. 장애물의 현재 위치와 작동 상태를 함께 고려.
-  for(const o of s.obstacles){
-   const ahead=o.d-p.pathPos;
-   if(ahead<18||ahead>look+120)continue;
-   const moving=['moving','saw','rolling','spinner','rotor','pendulum','crusher','missile','falling','mine','pop','spikes'].includes(o.type);
-   if(!moving&&!o.active&&!o.warning)continue;
-   const base=pointAt(s,o.d),len=Math.hypot(base.tx,base.ty)||1,nx=-base.ty/len,ny=base.tx/len;
-   const ox=o.type==='missile'||o.type==='falling'||o.type==='mine'?o.impactX:o.x;
-   const oy=o.type==='missile'||o.type==='falling'||o.type==='mine'?o.impactY:o.y;
-   const side=(ox-base.x)*nx+(oy-base.y)*ny;
-   const width=['electric','laser','gate','fire','shockwave','spinner','rotor','pendulum'].includes(o.type)?128:108;
-   if(Math.abs(side)<width&&ahead<hazardAhead){nearestHazard=o;hazardAhead=ahead;hazardSide=side}
-  }
-  // 장애물 회피 방향을 잠시 고정해 좌우로 반복 선회하는 현상을 방지한다.
-  if(nearestHazard){
-   const obstacleSide=hazardSide || ((p.id%2)?1:-1);
-   if(p.aiAvoidD<0||Math.abs(nearestHazard.d-p.aiAvoidD)>55||now>p.aiAvoidUntil){
-    p.aiAvoidSide=obstacleSide>0?-1:1;
-    p.aiAvoidD=nearestHazard.d;
-   }
-   p.aiAvoidUntil=now+1250;
-  }
-  if(p.aiAvoidD>=0&&p.pathPos>p.aiAvoidD+72){p.aiAvoidD=-1;p.aiAvoidSide=0}
-  if(p.aiAvoidD>=0&&p.pathPos<p.aiAvoidD+72){
-   const urgency=Math.max(0,1-(p.aiAvoidD-p.pathPos)/(look+120));
-   const offset=nearestHazard&&['electric','laser','gate','fire','spinner','pendulum'].includes(nearestHazard.type)?66:62;
-   lane+=p.aiAvoidSide*offset*(.92+urgency*.22);
-  }
-  // 코너의 회전량을 미리 읽고, 급커브에서는 목표점을 가까이 둬 벽을 가로지르는 조향을 방지.
-  const current=pointAt(s,p.pathPos+8),future=pointAt(s,Math.min(s.length-12,p.pathPos+Math.max(100,look*.55)));
-  const cl=Math.hypot(current.tx,current.ty)||1,fl=Math.hypot(future.tx,future.ty)||1;
-  const dot=Math.max(-1,Math.min(1,(current.tx*future.tx+current.ty*future.ty)/(cl*fl)));
-  const turn=Math.acos(dot);
-  // 급커브에서는 AI가 미리 감속해 관성으로 바깥 벽에 밀려나는 현상을 줄인다.
-  p.aiCornerFactor=Math.max(.72,Math.min(1,1-turn*(.12+p.skill*.08)));
-  const baseLook=42+p.skill*78+(p.id%3)*6;
-  const adaptiveLook=Math.max(42,baseLook-turn*78);
-  const targetD=Math.min(s.length-12,p.pathPos+adaptiveLook);
-  const targetBase=pointAt(s,targetD),tlen=Math.hypot(targetBase.tx,targetBase.ty)||1;
-  const tnx=-targetBase.ty/tlen,tny=targetBase.tx/tlen;
-  // 경쟁 상대는 위치뿐 아니라 상대 진행 방향도 고려해 겹치지 않도록 차선을 선택.
-  let rivalLane=0,nearestRival=null,rivalScore=Infinity;
-  for(const rival of players){
-   if(rival===p||rival.finished)continue;
-   const gap=rival.pathPos-p.pathPos;
-   if(gap< -35||gap>210)continue;
-   const side=(rival.x-targetBase.x)*tnx+(rival.y-targetBase.y)*tny;
-   if(Math.abs(side)>115)continue;
-   const score=Math.abs(gap)+Math.abs(side)*.65;
-   if(score<rivalScore){rivalScore=score;nearestRival={rival,side,gap}}
-  }
-  if(nearestRival){
-   const sideSign=Math.sign(nearestRival.side||((p.id%2)?1:-1));
-   const urgency=Math.max(0,1-Math.abs(nearestRival.gap)/230);
-   rivalLane=-sideSign*Math.min(34,18+urgency*16)*(.45+p.skill*.55);
-  }
-  const laneLimit=Math.max(6,pathHalfWidth(s,targetD)-25);
-  // AI는 좌·중·우 주행 후보를 각각 검사해 장애물과 좁은 길에 가장 안전한 경로를 선택한다.
-  const candidates=[-1,0,1].map(side=>Math.max(-laneLimit,Math.min(laneLimit,lane+rivalLane+side*Math.min(48,laneLimit*.82))));
-  let safeLane=candidates[0],bestLaneScore=Infinity;
+  // 코스 진행 방향과 장애물 도달 예상 시점을 함께 평가한다.
+  const look=760+p.skill*420,here=projectPath(s,p.x,p.y,p.pathPos,300);
+  const current=pointAt(s,Math.min(s.length-12,p.pathPos+12)),cl=Math.hypot(current.tx,current.ty)||1;
+  const future=pointAt(s,Math.min(s.length-12,p.pathPos+Math.max(110,look*.42))),fl=Math.hypot(future.tx,future.ty)||1;
+  const dot=Math.max(-1,Math.min(1,(current.tx*future.tx+current.ty*future.ty)/(cl*fl))),turn=Math.acos(dot);
+  p.aiCornerFactor=1;
+  if(!Number.isFinite(p.aiLane))p.aiLane=0;
+  if(!Number.isFinite(p.aiLaneTarget))p.aiLaneTarget=0;
+  const targetD=Math.min(s.length-12,p.pathPos+Math.max(58,Math.min(125,105-turn*24)));
+  const targetBase=pointAt(s,targetD),tl=Math.hypot(targetBase.tx,targetBase.ty)||1;
+  const tnx=-targetBase.ty/tl,tny=targetBase.tx/tl,laneLimit=Math.max(0,pathHalfWidth(s,targetD)-27);
+  const candidates=[-1,0,1].map(v=>v*laneLimit*.78);
+  let bestLane=0,bestScore=Infinity;
   for(const candidate of candidates){
-   let score=Math.abs(candidate-(lane+rivalLane))*.22;
+   let score=Math.abs(candidate-p.aiLane)*.24+Math.max(0,Math.abs(candidate)-laneLimit*.58)*.22;
    for(const o of s.obstacles){
-    const ahead=o.d-targetD;
-    if(ahead< -35||ahead>Math.min(look,560))continue;
-    const base=pointAt(s,o.d),bl=Math.hypot(base.tx,base.ty)||1,nx=-base.ty/bl,ny=base.tx/bl;
-    const ox=(o.type==='missile'||o.type==='falling'||o.type==='mine')?o.impactX:o.x;
-    const oy=(o.type==='missile'||o.type==='falling'||o.type==='mine')?o.impactY:o.y;
-    const obstacleLane=(ox-base.x)*nx+(oy-base.y)*ny;
-    const danger=['electric','laser','gate','fire','spinner','pendulum','crusher','missile','falling','mine','pop','spikes'].includes(o.type);
-    if(!danger&&!o.active&&!o.warning)continue;
-    const lateral=Math.abs(candidate-obstacleLane),radius=(o.r||18)+22;
-    const temporal=(o.warning||o.active)?1:.68;
-    if(lateral<radius+17)score+=(radius+17-lateral)*temporal*(1+Math.max(0,220-ahead)/220)*2.8;
+    const ahead=o.d-p.pathPos;if(ahead<20||ahead>look)continue;
+    const arrival=Math.max(0,ahead/520*1000),phase=((now+arrival)/o.period+o.phase)%(Math.PI*2);
+    const moving=['moving','saw','rolling','spinner','rotor','pendulum'].includes(o.type);
+    const timed=['electric','laser','gate','fire','shockwave','crusher','pop','spikes','missile','falling','mine'].includes(o.type);
+    let dangerous=!timed;
+    if(['electric','laser','gate','fire','shockwave'].includes(o.type)){
+     const part=o.type==='electric' ? .58 : o.type==='laser' ? .34 : o.type==='gate' ? .48 : o.type==='shockwave' ? .42 : .30;
+     dangerous=phase<Math.PI*2*(part+.13);
+    }else if(o.type==='crusher'||o.type==='pop'||o.type==='spikes')dangerous=phase<Math.PI*.96;
+    else if(['missile','falling','mine'].includes(o.type))dangerous=phase>Math.PI*(o.type==='mine' ? .30 : .36)&&phase<Math.PI*1.55;
+    if(!dangerous&&!moving)continue;
+    const base=pointAt(s,o.d),bl=Math.hypot(base.tx,base.ty)||1,onx=-base.ty/bl,ony=base.tx/bl;
+    let ox=o.x,oy=o.y;
+    if(moving){
+     const angle=(now+arrival)/o.period*Math.PI*2+o.phase;
+     if(o.type==='spinner'||o.type==='rotor'){ox=base.x+Math.cos(angle)*46;oy=base.y+Math.sin(angle)*46}
+     else if(o.type==='pendulum'){ox=base.x+onx*Math.sin(angle)*52;oy=base.y+ony*Math.sin(angle)*52}
+     else{const offset=o.offset+Math.sin(angle)*66;ox=base.x+onx*offset;oy=base.y+ony*offset}
+    }else if(['missile','falling','mine'].includes(o.type)){ox=o.impactX;oy=o.impactY}
+    const obstacleLane=(ox-base.x)*onx+(oy-base.y)*ony,lateral=Math.abs(candidate-obstacleLane);
+    const radius=(o.r||18)+(['electric','laser','gate','fire','shockwave','spinner','rotor','pendulum'].includes(o.type) ? 34 : 27);
+    const timeWeight=Math.max(.35,1-ahead/(look*1.35));
+    if(lateral<radius+22)score+=(radius+22-lateral)*timeWeight*5;
+    if(timed&&phase>Math.PI*1.45&&lateral<radius+42)score+=(radius+42-lateral)*.8;
    }
-   if(Math.abs(candidate)>laneLimit-8)score+=12;
-   if(score<bestLaneScore){bestLaneScore=score;safeLane=candidate}
+   for(const rival of players){
+    if(rival===p||rival.finished)continue;
+    const gap=rival.pathPos-p.pathPos;if(gap< -25||gap>170)continue;
+    const side=(rival.x-targetBase.x)*tnx+(rival.y-targetBase.y)*tny;
+    if(Math.abs(candidate-side)<34)score+=Math.max(0,170-gap)*.16;
+   }
+   if(score<bestScore){bestScore=score;bestLane=candidate}
   }
-  const target={x:targetBase.x+tnx*safeLane,y:targetBase.y+tny*safeLane};
+  p.aiLaneTarget=bestLane;
+  p.aiLane+=(p.aiLaneTarget-p.aiLane)*(1-Math.exp(-dt/420));
+  const lane=Math.max(-laneLimit,Math.min(laneLimit,p.aiLane));
+  const target={x:targetBase.x+tnx*lane,y:targetBase.y+tny*lane};
   let dx=target.x-p.x,dy=target.y-p.y,dist=Math.max(1,Math.hypot(dx,dy));
   ax=dx/dist;ay=dy/dist;
-  // 경로에서 벗어났을 때는 전체 맵의 최근접 구간이 아니라 현재 진행 위치 주변으로 복귀.
   if(here.dist>34){
-   const recovery=pointAt(s,Math.min(s.length-12,Math.max(p.pathPos-15,here.d+Math.min(95,here.dist*1.25))));
+   const recovery=pointAt(s,Math.min(s.length-12,Math.max(p.pathPos-12,here.d+Math.min(70,here.dist*.8))));
    const rx=recovery.x-p.x,ry=recovery.y-p.y,rl=Math.hypot(rx,ry)||1;
    ax=rx/rl;ay=ry/rl;
   }
  }
  if(p.ai&&p.dashCooldown<=0){
-  // 대쉬 방향은 이전 속도 방향이 아니라 현재 코스의 접선 방향을 기준으로 계산한다.
-  const routeNow=pointAt(s,Math.min(s.length-12,p.pathPos+18));
-  const routeLen=Math.hypot(routeNow.tx,routeNow.ty)||1;
-  const fx=routeNow.tx/routeLen,fy=routeNow.ty/routeLen;
-  let targetRival=null,targetScore=Infinity;
-  for(const rival of players){
-   if(rival===p||rival.finished)continue;
-   const dx=rival.x-p.x,dy=rival.y-p.y,dist=Math.hypot(dx,dy)||1;
-   if(dist>520||dist<38)continue;
-   const forward=(dx*fx+dy*fy)/dist;
-   const side=Math.abs(dx*(-fy)+dy*fx);
-   if(forward<.28||side>190)continue;
-   const score=dist+(rival.pathPos<p.pathPos?-55:0)+(rival.id===0?-25:0);
-   if(score<targetScore){targetScore=score;targetRival=rival}
+  const route=pointAt(s,Math.min(s.length-12,p.pathPos+24)),rl=Math.hypot(route.tx,route.ty)||1,fx=route.tx/rl,fy=route.ty/rl;
+  const hazardAhead=s.obstacles.some(o=>{const ahead=o.d-p.pathPos;if(ahead<18||ahead>250)return false;const timed=['electric','laser','gate','fire','shockwave','crusher','pop','spikes','missile','falling','mine'].includes(o.type);return !timed||o.active||o.warning});
+  let rival=null,best=Infinity;
+  for(const other of players){
+   if(other===p||other.finished)continue;
+   const dx=other.x-p.x,dy=other.y-p.y,d=Math.hypot(dx,dy)||1,forward=(dx*fx+dy*fy)/d,side=Math.abs(dx*(-fy)+dy*fx);
+   if(d<260||d>470||forward<.45||side>145)continue;
+   if(d<best){best=d;rival=other}
   }
-  const dashAhead=s.obstacles.some(o=>o.d-p.pathPos>12&&o.d-p.pathPos<175&&(o.active||o.warning));
-  const dashP=pointAt(s,Math.min(s.length-12,p.pathPos+12));
-  const dashQ=pointAt(s,Math.min(s.length-12,p.pathPos+145));
-  const dl=Math.hypot(dashP.tx,dashP.ty)||1,ql=Math.hypot(dashQ.tx,dashQ.ty)||1;
-  const straightness=(dashP.tx*dashQ.tx+dashP.ty*dashQ.ty)/(dl*ql);
-  const dashSafe=straightness>.72&&!dashAhead;
-  let dashX=fx,dashY=fy,attack=false;
-  if(targetRival&&!dashAhead){
-   const dx=targetRival.x-p.x,dy=targetRival.y-p.y,dist=Math.hypot(dx,dy)||1;
-   const forward=(dx*fx+dy*fy)/dist;
-   const side=dx*(-fy)+dy*fx;
-   if(dist<260+p.skill*180&&forward>.38&&Math.abs(side)<175){
-    const tx=targetRival.x+targetRival.vx*.22-p.x;
-    const ty=targetRival.y+targetRival.vy*.22-p.y;
-    const tl=Math.hypot(tx,ty)||1;
-    // 상대를 노리되 코스 진행 방향에서 크게 벗어나지 않게 한다.
-    dashX=fx*.72+(tx/tl)*.28;
-    dashY=fy*.72+(ty/tl)*.28;
-    const al=Math.hypot(dashX,dashY)||1;
-    dashX/=al;dashY/=al;attack=true;
-   }
-  }
-  if(attack||dashSafe){
-   p.dashCooldown=7600+(1-p.skill)*3000;
-   p.dashTime=520;
-   const boost=360;
-   p.vx+=dashX*boost;p.vy+=dashY*boost;
-  }else p.dashCooldown=850;
+  const q=pointAt(s,Math.min(s.length-12,p.pathPos+150)),ql=Math.hypot(q.tx,q.ty)||1,straight=(route.tx*q.tx+route.ty*q.ty)/(rl*ql);
+  if(!hazardAhead&&straight>.82&&rival){
+   const dx=rival.x+rival.vx*.18-p.x,dy=rival.y+rival.vy*.18-p.y,dl=Math.hypot(dx,dy)||1,bx=fx*.78+(dx/dl)*.22,by=fy*.78+(dy/dl)*.22,bl=Math.hypot(bx,by)||1;
+   p.dashCooldown=10000;p.dashTime=520;p.vx+=bx/bl*360;p.vy+=by/bl*360;
+  }else p.dashCooldown=650;
  }
  let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=520;if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
  let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=570;if(p.dashTime>0)max*=1.75;let v=Math.hypot(p.vx,p.vy);if(v>max&&p.knockbackTime<=0){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
  let proj=projectPath(s,p.x,p.y,p.ai?p.pathPos:null,p.ai?300:Infinity);p.pathPos=Math.max(0,Math.min(s.length,proj.d));
- if(p.ai){
-  if(p.pathPos-p.aiStuckLastD<1.8)p.aiStuckTime+=dt;else{p.aiStuckTime=0;p.aiStuckLastD=p.pathPos}
-  // 1.4초 이상 진행도가 멈추면 현재 코스 접선 방향으로 강제 탈출한다.
-  if(p.aiStuckTime>1400){
-   const escape=pointAt(s,Math.min(s.length-12,p.pathPos+100)),el=Math.hypot(escape.tx,escape.ty)||1,side=p.aiAvoidSide||((p.id%2)?1:-1),nx=-escape.ty/el,ny=escape.tx/el;
-   p.vx=escape.tx/el*300+nx*side*190;p.vy=escape.ty/el*300+ny*side*190;
-   p.aiAvoidUntil=now+1100;p.aiStuckTime=0;p.aiStuckLastD=p.pathPos;
-  }
- }
+
  const roadHalf=pathHalfWidth(s,p.pathPos),safeHalf=roadHalf-(p.ai?5:0);if(proj.dist<=safeHalf){for(const cp of s.checkpoints){if(p.pathPos>=cp.d&&p.checkpointIndex<cp.index){p.checkpointD=cp.d;p.checkpointIndex=cp.index;if(p.id===0)sfx('checkpoint')}}}if(proj.dist>safeHalf||p.x<0||p.y<0||p.x>s.width||p.y>s.height){resetPlayer(p)}
  for(let o of s.obstacles){
   if(!o.active)continue;
