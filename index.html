@@ -67,7 +67,7 @@ function makeMaze(seed,tier,number,theme){
  const rand=rng(seed),N=17+Math.floor((number-1)/4);
  let startSide=Math.floor(rand()*4),goalSide=(startSide+1+Math.floor(rand()*3))%4;
  function edge(side){let v=2+Math.floor(rand()*(N-4));return side===0?[v,0]:side===1?[N-1,v]:side===2?[v,N-1]:[0,v]}
- const st=edge(startSide),goal=edge(goalSide),dirs=[[1,0],[-1,0],[0,1],[0,-1]],cellCost=Array.from({length:N},()=>Array.from({length:N},()=>1+rand()*.34));
+ const st=edge(startSide),goal=edge(goalSide),dirs=[[1,0],[-1,0],[0,1],[0,-1]],cellCost=Array.from({length:N},()=>Array.from({length:N},()=>1.1+rand()*.15));
  const total=N*N*5,gScore=new Float64Array(total),cameFrom=new Int32Array(total);gScore.fill(Infinity);cameFrom.fill(-1);
  const startState=(st[0]*N+st[1])*5+4,goalCell=goal[0]*N+goal[1],open=[{state:startState,f:Math.abs(goal[0]-st[0])+Math.abs(goal[1]-st[1])}];gScore[startState]=0;
  let goalState=-1,iterations=0;
@@ -75,8 +75,8 @@ function makeMaze(seed,tier,number,theme){
   open.sort((a,b)=>a.f-b.f);let cur=open.shift(),state=cur.state,cell=Math.floor(state/5),prevDir=state%5,r=Math.floor(cell/N),col=cell%N;
   if(cell===goalCell){goalState=state;break}
   for(let dir=0;dir<4;dir++){let nr=r+dirs[dir][0],nc=col+dirs[dir][1];if(nr<0||nc<0||nr>=N||nc>=N)continue;
-   let nextCell=nr*N+nc,nextState=nextCell*5+dir,turn=prevDir!==4&&prevDir!==dir?.22:0,cost=cellCost[nr][nc]+turn,ng=gScore[state]+cost;
-   if(ng<gScore[nextState]){gScore[nextState]=ng;cameFrom[nextState]=state;let h=Math.abs(goal[0]-nr)+Math.abs(goal[1]-nc);open.push({state:nextState,f:ng+h*.72})}
+   let nextCell=nr*N+nc,nextState=nextCell*5+dir,turn=prevDir!==4&&prevDir!==dir?-.9:0,cost=cellCost[nr][nc]+turn,ng=gScore[state]+cost;
+   if(ng<gScore[nextState]){gScore[nextState]=ng;cameFrom[nextState]=state;let h=Math.abs(goal[0]-nr)+Math.abs(goal[1]-nc);open.push({state:nextState,f:ng+h*.15})}
   }
  }
  let cells=[];if(goalState>=0){let state=goalState;while(state!==startState&&state>=0){let cell=Math.floor(state/5);cells.push([Math.floor(cell/N),cell%N]);state=cameFrom[state]}cells.push(st);cells.reverse()}else cells=[st,goal];
