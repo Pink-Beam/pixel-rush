@@ -89,6 +89,7 @@ function makeMaze(seed,tier,number,theme){
  const hazardTypes=['static','moving','electric','laser','missile','pop','spinner','pendulum','crusher','spikes','conveyor','wind','mine','falling','gate','fire','saw'];
  const weights=tier===0?[2,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1]:tier===1?[1,2,2,2,2,2,2,1,1,2,1,1,1,1,2,1,1]:tier===2?[1,2,2,2,2,2,2,2,2,2,1,1,2,2,2,2,2]:[1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2];
  const totalWeight=weights.reduce((a,b)=>a+b,0);
+ const count=10+tier*7+Math.floor(number*1.35);
  for(let i=0;i<count;i++){
   let d=length*(.055+(i+.5)/count*.89),pt=pointAt(stage,d),side=rand()<.5?-1:1,pick=rand()*totalWeight,type=hazardTypes[0];
   for(let j=0;j<hazardTypes.length;j++){pick-=weights[j];if(pick<=0){type=hazardTypes[j];break}}
