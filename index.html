@@ -252,7 +252,7 @@ function pathHalfWidth(s,d){let half=69;for(const section of s.narrowSections||[
 
 function netSend(c,d){try{if(c&&c.open)c.send(d)}catch(e){}}
 function netBroadcast(d){net.connections.forEach(c=>netSend(c,d))}
-function netReset(){try{net.connections.forEach(c=>c.close())}catch(e){}try{if(net.peer)net.peer.destroy()}catch(e){}net={peer:null,role:null,code:'',connections:[],roster:[],localId:0,ready:false,lastSend:0,started:false,hostConn:null,pendingDash:false,nickname:'',selectedMap:null,migrating:false}}
+function netReset(){try{net.connections.forEach(c=>c.close())}catch(e){}try{if(net.peer)net.peer.destroy()}catch(e){}net={peer:null,role:null,code:'',connections:[],roster:[],localId:0,ready:false,lastSend:0,started:false,hostConn:null,pendingDash:false,nickname:'',selectedMap:null,migrating:false,localExited:false}}
 function safeText(v){return String(v||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function netMapName(){return net.selectedMap===null?'무작위 (전체 맵)':('STAGE '+String(net.selectedMap%30+1).padStart(2,'0')+' · '+stages[net.selectedMap].name)}
 function netRoomRender(){
@@ -325,7 +325,7 @@ let playerNickname='';
 function showLobby(preserveNet=false){
  if(net.role&&!preserveNet)netReset();if(!preserveNet)mode='lobby';hud.style.display='none';overlay.style.display='grid';
  panel.innerHTML='<div class="logo">PIXEL RUSH</div><div class="sub">복잡한 미로 코스를 돌파하고 결승선까지 달려라!</div><label style="display:block;text-align:left;margin:18px 0 7px;font-weight:800">닉네임</label><input id="nicknameInput" maxlength="12" autocomplete="nickname" placeholder="닉네임을 입력해줘" value="'+safeText(playerNickname)+'" style="width:100%;padding:14px;border-radius:12px;font-size:18px"><div class="row" style="margin-top:12px"><button id="single" style="flex:1" disabled>싱글모드</button><button id="multi" style="flex:1" disabled>멀티모드</button><button class="secondary" id="settings" style="flex:1" disabled>환경설정</button></div><p class="hint" style="margin-top:14px">닉네임을 입력하면 모드를 선택할 수 있어. (최대 12자)</p><p class="hint">PC: WASD / 방향키 이동 · Shift 대쉬<br>모바일: 왼쪽 조이스틱 · 오른쪽 아래 대쉬</p>';
- const input=$('nicknameInput'),sync=()=>{playerNickname=input.value.trim().slice(0,12);const ok=playerNickname.length>0;$('single').disabled=!ok;$('multi').disabled=!ok;$('settings').disabled=!ok};input.addEventListener('input',sync);sync();
+ const input=$('nicknameInput'),sync=()=>{playerNickname=input.value.trim().slice(0,12);const ok=playerNickname.length>0;$('single').disabled=!ok;$('multi').disabled=!ok;$('settings').disabled=!ok};input.addEventListener('input',sync);sync();if(preserveNet){$('single').disabled=true;$('multi').disabled=true;$('settings').disabled=true;panel.querySelector('.hint').textContent='현재 남은 참가자들의 경기가 끝날 때까지 연결을 유지하고 있어.';}
  $('single').onclick=()=>{if(!playerNickname)return;initAudio();sfx('menu');showDifficulty()};
  $('multi').onclick=()=>{if(!playerNickname)return;showMultiMenu()};
  $('settings').onclick=()=>{settingsTab='화면';settingsFromLobby=true;renderSettings()};
