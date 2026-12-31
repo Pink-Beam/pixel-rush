@@ -440,12 +440,12 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
   if(attack||dashSafe){
    p.dashCooldown=7600+(1-p.skill)*3000;
    p.dashTime=520;
-   const boost=attack?470:410;
+   const boost=360;
    p.vx+=dashX*boost;p.vy+=dashY*boost;
   }else p.dashCooldown=850;
  }
- let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=520;if(p.ai)speed*=p.aiCornerFactor||1;if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
- let friction=Math.pow(p.ai?.075:.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=570;if(p.dashTime>0)max*=1.75;let v=Math.hypot(p.vx,p.vy);if(v>max&&p.knockbackTime<=0){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
+ let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=520;if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
+ let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=570;if(p.dashTime>0)max*=1.75;let v=Math.hypot(p.vx,p.vy);if(v>max&&p.knockbackTime<=0){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
  let proj=projectPath(s,p.x,p.y,p.ai?p.pathPos:null,p.ai?300:Infinity);p.pathPos=Math.max(0,Math.min(s.length,proj.d));
  if(p.ai){
   if(p.pathPos-p.aiStuckLastD<1.8)p.aiStuckTime+=dt;else{p.aiStuckTime=0;p.aiStuckLastD=p.pathPos}
