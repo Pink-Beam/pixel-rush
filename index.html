@@ -57,9 +57,9 @@ addEventListener('resize',resize);resize();
 const panel=$('panel'),overlay=$('overlay'),hud=$('hud');
 let mode='lobby',difficulty='NORMAL',racerCount=8,stageIndex=0,players=[],camera={x:0,y:0},last=0,raceStart=0,countdownStart=0,finishers=[],previewStart=0,keys={},joy={x:0,y:0},stickOn=false;
 const stages=[
- {name:'초록 들판',length:2600,width:720,bg:'#638c55',road:'#b6a477',path:[[0,360],[360,360],[620,235],[940,235],[1210,475],[1510,475],[1790,285],[2090,285],[2350,430],[2600,430]],obstacles:[[510,230,90,90],[810,440,130,70],[1120,170,75,130],[1450,400,130,85],[1780,230,100,110],[2110,440,130,75],[2380,200,85,120]]},
- {name:'버섯 숲길',length:3000,width:780,bg:'#416e51',road:'#9b8b68',path:[[0,390],[300,390],[560,205],[900,205],[1180,545],[1500,545],[1770,260],[2110,260],[2390,500],[2700,500],[3000,350]],obstacles:[[470,180,100,130],[750,470,120,85],[1080,280,90,100],[1390,150,130,100],[1710,480,90,140],[2040,250,140,90],[2390,460,110,110],[2730,180,90,120]]},
- {name:'사막 유적',length:3300,width:820,bg:'#c49a5e',road:'#dfc18b',path:[[0,410],[330,410],[610,190],[940,190],[1230,610],[1570,610],[1870,245],[2210,245],[2500,570],[2850,570],[3300,360]],obstacles:[[550,500,120,100],[880,170,110,130],[1220,460,150,100],[1580,180,100,140],[1940,500,130,100],[2300,170,120,120],[2670,470,140,110],[3000,230,100,130]]}
+ {name:'초록 들판',length:2800,width:1000,bg:'#638c55',road:'#b6a477',path:[[0,500],[260,500],[560,180],[900,180],[1190,820],[1510,820],[1810,170],[2130,170],[2440,760],[2800,500]],obstacles:[[510,230,90,90],[810,440,130,70],[1120,170,75,130],[1450,400,130,85],[1780,230,100,110],[2110,440,130,75],[2380,200,85,120]]},
+ {name:'버섯 숲길',length:3100,width:1100,bg:'#416e51',road:'#9b8b68',path:[[0,550],[300,550],[610,150],[940,150],[1250,930],[1570,930],[1880,170],[2200,170],[2520,900],[2800,900],[3100,500]],obstacles:[[470,180,100,130],[750,470,120,85],[1080,280,90,100],[1390,150,130,100],[1710,480,90,140],[2040,250,140,90],[2390,460,110,110],[2730,180,90,120]]},
+ {name:'사막 유적',length:3400,width:1200,bg:'#c49a5e',road:'#dfc18b',path:[[0,600],[330,600],[650,150],[990,150],[1300,1050],[1640,1050],[1960,160],[2300,160],[2630,1030],[3000,1030],[3400,600]],obstacles:[[550,500,120,100],[880,170,110,130],[1220,460,150,100],[1580,180,100,140],[1940,500,130,100],[2300,170,120,120],[2670,470,140,110],[3000,230,100,130]]}
 ];
 const colors=['#e66b5d','#62b7df','#e8c65f','#b38add','#75c58b','#ed9c50','#e58bb1','#c5d4d8'];
 const names=['나','콩이','모모','두부','밤이','초코','보리','루루'];
@@ -77,7 +77,7 @@ function beginRace(){mode='race';raceStart=performance.now();players.forEach((p,
 function finishRace(){mode='results';hud.style.display='none';overlay.style.display='grid';finishers=players.filter(p=>p.finished).sort((a,b)=>a.finishTime-b.finishTime);const pending=players.filter(p=>!p.finished);const order=[...finishers,...pending];panel.innerHTML=`<div class="logo" style="font-size:42px">FINISH!</div><h2>경기 결과</h2><div id="resultList">${order.map((p,i)=>`<div class="result"><span>${i+1}위 · <b style="color:${p.color}">${p.name}</b></span><span>${p.finished?(p.finishTime/1000).toFixed(2)+'초':'미완주'}</span></div>`).join('')}</div><div class="row"><button class="secondary" id="lobby">로비로</button><button id="next">${stageIndex<stages.length-1?'다음 스테이지':'다시 도전'}</button></div>`;$('lobby').onclick=showLobby;$('next').onclick=()=>{if(stageIndex<stages.length-1)stageIndex++;showStages()}}
 function resetPlayer(p){const s=stages[stageIndex];p.x=100+(p.id%4)*22;p.y=pathY(s,p.x)+(Math.floor(p.id/4)*2-1)*24;p.vx=p.vy=0;p.progress=Math.max(0,p.x/s.length);p.dir=0;p.stun=450}
 
-function update(dt,now){const s=stages[stageIndex];if(mode==='preview'){let t=Math.min(1,(now-previewStart)/5200);camera.x=t*Math.max(0,s.length-W);camera.y=Math.max(0,(s.width-H)/2); if(t>=1){beginCountdown()}return}
+function update(dt,now){const s=stages[stageIndex];if(mode==='preview'){let t=Math.min(1,(now-previewStart)/5200);camera.x=t*Math.max(0,s.length-W);camera.y=Math.max(0,Math.min(s.width-H,pathY(s,Math.min(s.length,camera.x+W/2))-H/2)); if(t>=1){beginCountdown()}return}
 if(mode==='countdown'){let n=3-Math.floor((now-countdownStart)/850);$('centerMessage').textContent=n>0?String(n):'GO!';if(now-countdownStart>=2550)beginRace();return}
 if(mode!=='race')return;
 const elapsed=now-raceStart; $('raceClock').textContent=(elapsed/60000|0).toString().padStart(2,'0')+':'+((elapsed/1000|0)%60).toString().padStart(2,'0');
@@ -99,7 +99,7 @@ $('progressFill').style.width=(me.progress*100)+'%';$('placeText').textContent='
 if(players.every(p=>p.finished)||elapsed>180000)finishRace();
 }
 function draw(now){const s=stages[stageIndex]||stages[0];ctx.clearRect(0,0,W,H);if(mode==='lobby'||mode==='results'){drawBackdrop();return}
-if(mode==='preview'){let t=Math.min(1,(now-previewStart)/5200);camera.x=t*Math.max(0,s.length-W);camera.y=Math.max(0,(s.width-H)/2)}
+if(mode==='preview'){let t=Math.min(1,(now-previewStart)/5200);camera.x=t*Math.max(0,s.length-W);camera.y=Math.max(0,Math.min(Math.max(0,s.width-H),pathY(s,Math.min(s.length,camera.x+W/2))-H/2))}
 ctx.save();ctx.translate(-camera.x,-camera.y);ctx.fillStyle=s.bg;ctx.fillRect(0,0,s.length,s.width);
 for(let x=0;x<s.length;x+=64)for(let y=0;y<s.width;y+=64){ctx.fillStyle=((x/64+y/64|0)%2)?'#ffffff08':'#101d1808';ctx.fillRect(x,y,64,64)}
 ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();for(let x=0;x<=s.length;x+=24){let y=pathY(s,x);if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.strokeStyle='#594b39';ctx.lineWidth=184;ctx.stroke();ctx.beginPath();for(let x=0;x<=s.length;x+=24){let y=pathY(s,x);if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.strokeStyle=s.road;ctx.lineWidth=168;ctx.stroke();ctx.beginPath();for(let x=0;x<=s.length;x+=24){let y=pathY(s,x);if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.strokeStyle='#ead9aa';ctx.lineWidth=4;ctx.setLineDash([20,18]);ctx.stroke();ctx.setLineDash([]);
