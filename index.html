@@ -11,7 +11,7 @@
 button,select{font:inherit}button{border:3px solid #6a5038;border-radius:9px;background:var(--gold);color:#30271d;padding:11px 18px;font-weight:900;box-shadow:0 4px 0 #6a5038;cursor:pointer}button:active{transform:translateY(3px);box-shadow:0 1px 0 #6a5038}button.secondary{background:#d8d0ad}button:disabled{opacity:.4}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;background:#243d32}
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
-#topHud{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(680px,94vw);background:#17262beF;border:2px solid #b58b4e;border-radius:10px;padding:8px 12px;box-shadow:0 3px 0 #10191c}
+#topHud{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(680px,94vw);background:#17262beF;border:2px solid #b58b4e;border-radius:10px;padding:8px 12px;box-shadow:0 3px 0 #10191c}#mapToggle{position:absolute;left:12px;top:max(10px,env(safe-area-inset-top));pointer-events:auto;z-index:5;padding:6px 10px;font-size:11px;border-width:2px;box-shadow:0 2px 0 #6a5038}#mapToggle.off{background:#d8d0ad}
 #progressTrack{height:12px;background:#59615a;border:2px solid #d9c58c;border-radius:20px;position:relative;margin-top:7px}
 #progressFill{height:100%;width:0;background:#e5b34e;border-radius:20px}
 .marker{position:absolute;top:-5px;width:9px;height:20px;border:2px solid #fff;border-radius:4px;transform:translateX(-50%);background:#e36d5e}
@@ -36,12 +36,14 @@ h2{margin:8px 0 14px;color:#f5ce75}.hint{font-size:12px;color:#b8c9bd;line-heigh
 .result:first-child{color:#f5ce75;border:1px solid #f5ce75}
 #toast{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);font-size:11px;color:#c5d2c7;pointer-events:none}
 @media(pointer:coarse){#mobileControls{display:flex}#dashHud{display:none}}
+@media(max-width:600px){#topHud{top:max(8px,env(safe-area-inset-top));left:auto;right:8px;transform:none;width:calc(100% - 112px);padding:6px 7px}#raceInfo{font-size:9px;gap:4px}#progressTrack{height:9px;margin-top:5px}#mapToggle{left:8px;top:max(9px,env(safe-area-inset-top));width:94px;padding:5px 3px;font-size:9px}#status{display:none}#mobileControls{padding:0 12px}#stick{width:clamp(88px,28vw,124px);height:clamp(88px,28vw,124px)}#nub{left:calc(50% - 24px);top:calc(50% - 24px)}#dashButton{width:clamp(64px,20vw,82px);height:clamp(64px,20vw,82px);font-size:11px}#dashHud{display:none}}
+@media(max-height:500px) and (pointer:coarse){#mobileControls{bottom:5px}#stick{width:76px;height:76px}#nub{width:38px;height:38px;left:calc(50% - 19px);top:calc(50% - 19px)}#dashButton{width:62px;height:62px}#topHud{padding:4px 6px}#progressTrack{height:7px}}
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="hud">
- <div id="topHud"><div id="raceInfo"><span id="stageName">STAGE 1</span><span id="raceClock">00:00</span><span id="placeText">순위 1/8</span></div><div id="progressTrack"><div id="progressFill"></div><div id="markers"></div></div></div>
+ <button id="mapToggle" type="button" aria-pressed="true">MAP 숨기기</button><div id="topHud"><div id="raceInfo"><span id="stageName">STAGE 1</span><span id="raceClock">00:00</span><span id="placeText">순위 1/8</span></div><div id="progressTrack"><div id="progressFill"></div><div id="markers"></div></div></div>
  <div id="status">WASD / 방향키 이동 · 레이서와 접촉 시 자연스럽게 밀림</div><div id="dashHud"><div><div class="dashIcon">⚡</div><div class="dashLabel">SHIFT</div><div id="dashHudTime">READY</div></div></div><div id="centerMessage"></div>
  <div id="mobileControls"><div id="stick"><div id="nub"></div></div><button id="dashButton" type="button"><span class="dashContent"><span class="dashSymbol">⚡</span><span id="dashButtonTime">대쉬</span></span></button></div>
 </div>
@@ -54,7 +56,7 @@ let W=innerWidth,H=innerHeight,dpr=1;
 function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',resize);resize();
 const panel=$('panel'),overlay=$('overlay'),hud=$('hud');
-let mode='lobby',difficulty='NORMAL',racerCount=8,stageIndex=0,players=[],camera={x:0,y:0,zoom:0.62},last=0,raceStart=0,countdownStart=0,finishers=[],keys={},joy={x:0,y:0},stickOn=false;
+let mode='lobby',difficulty='NORMAL',racerCount=8,stageIndex=0,players=[],camera={x:0,y:0,zoom:0.62},last=0,raceStart=0,countdownStart=0,finishers=[],keys={},joy={x:0,y:0},stickOn=false,mapVisible=true;
 const themes=[
 ['초록 들판','#638c55','#b6a477','field'],['버섯 숲 미로','#416e51','#9b8b68','forest'],['모래 협곡','#c49a5e','#dfc18b','desert'],['얼음 호수','#80b8c5','#d7e1d8','ice'],['용암 분화구','#854b3f','#b98a65','lava'],
 ['해안 절벽','#4f9b91','#c7b58c','coast'],['유령 습지','#536b60','#a4a080','swamp'],['풍차 언덕','#8aa45b','#c3aa79','windmill'],['붉은 협곡','#a65e4c','#d3a078','canyon'],['야시장 골목','#4b5668','#9d8c75','night'],
@@ -107,7 +109,7 @@ function showStages(){let off=tierOffset();if(stageIndex<off||stageIndex>=off+30
 const colors=['#e66b5d','#62b7df','#e8c65f','#b38add','#75c58b','#ed9c50','#e58bb1','#c5d4d8'],names=['나','콩이','모모','두부','밤이','초코','보리','루루'];
 showLobby();
 function spawnPoint(s,id){const d=42,q=pointAt(s,d),len=Math.hypot(q.tx,q.ty)||1,nx=-q.ty/len,ny=q.tx/len,tx=q.tx/len,ty=q.ty/len,col=id%4,row=Math.floor(id/4),lane=(col-1.5)*29,back=row===0?-18:18;return{x:q.x+nx*lane+tx*back,y:q.y+ny*lane+ty*back,d}}
-function startGame(){let s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){let p=spawnPoint(s,i);players.push({id:i,name:names[i],x:p.x,y:p.y,vx:0,vy:0,dir:Math.atan2(pointAt(s,p.d).ty,pointAt(s,p.d).tx),color:colors[i],progress:0,pathPos:p.d,finished:false,finishTime:0,stun:0,ai:i>0,skill:0,dashCooldown:i===0?0:2600+i*620,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.35+Math.random()*.4})}let skills={EASY:.34,NORMAL:.58,HARD:.78,HELL:.94},stageSkill=(stageIndex%30)/29*.12;players.slice(1).forEach(p=>p.skill=Math.min(.99,skills[difficulty]+stageSkill));mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent=difficulty+' · '+String((stageIndex%30)+1).padStart(2,'0')+' '+s.name;$('centerMessage').textContent='3';countdownStart=performance.now();camera.x=players[0].x;camera.y=players[0].y;camera.zoom=2;requestAnimationFrame(loop)}
+function startGame(){let s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){let p=spawnPoint(s,i);players.push({id:i,name:names[i],x:p.x,y:p.y,vx:0,vy:0,dir:Math.atan2(pointAt(s,p.d).ty,pointAt(s,p.d).tx),color:colors[i],progress:0,pathPos:p.d,finished:false,finishTime:0,stun:0,ai:i>0,skill:0,dashCooldown:i===0?0:2600+i*620,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.35+Math.random()*.4})}let skills={EASY:.34,NORMAL:.58,HARD:.78,HELL:.94},stageSkill=(stageIndex%30)/29*.12;players.slice(1).forEach(p=>{p.skill=Math.min(.99,skills[difficulty]+stageSkill);p.aggression=Math.min(1.2,.3+p.skill*.92)});mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent=difficulty+' · '+String((stageIndex%30)+1).padStart(2,'0')+' '+s.name;$('centerMessage').textContent='3';countdownStart=performance.now();camera.x=players[0].x;camera.y=players[0].y;camera.zoom=2;requestAnimationFrame(loop)}
 function beginCountdown(){mode='countdown';countdownStart=performance.now();$('centerMessage').textContent='3'}
 function beginRace(){mode='race';raceStart=performance.now();players.forEach((p,i)=>{let q=spawnPoint(stages[stageIndex],i);p.x=q.x;p.y=q.y;p.vx=p.vy=0;p.pathPos=q.d;p.progress=0;p.finished=false;p.dashCooldown=p.ai?2600+p.id*620:0;p.dashTime=0;p.checkpointD=0;p.checkpointIndex=0});camera.x=players[0].x;camera.y=players[0].y;camera.zoom=2;$('centerMessage').textContent='GO!';setTimeout(()=>{if(mode==='race')$('centerMessage').textContent=''},650)}
 function finishRace(){mode='results';hud.style.display='none';overlay.style.display='grid';let order=[...players.filter(p=>p.finished).sort((a,b)=>a.finishTime-b.finishTime),...players.filter(p=>!p.finished)];panel.innerHTML='<div class="logo" style="font-size:42px">FINISH!</div><h2>경기 결과</h2><div id="resultList">'+order.map((p,i)=>'<div class="result"><span>'+(i+1)+'위 · <b style="color:'+p.color+'">'+p.name+'</b></span><span>'+(p.finished?(p.finishTime/1000).toFixed(2)+'초':'미완주')+'</span></div>').join('')+'</div><div class="row"><button class="secondary" id="lobby">로비로</button><button id="next">'+(stageIndex<tierOffset()+29?'다음 스테이지':'다시 도전')+'</button></div>';$('lobby').onclick=showLobby;$('next').onclick=()=>{stageIndex=stageIndex<tierOffset()+29?stageIndex+1:tierOffset();showStages()}}
@@ -179,7 +181,16 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
   if(turnDot<.72){const turnFactor=Math.max(.48,turnDot+.28);p.vx*=Math.pow(turnFactor,dt/90);p.vy*=Math.pow(turnFactor,dt/90)}
   if(brake){p.vx*=Math.pow(.008,dt/1000);p.vy*=Math.pow(.008,dt/1000);ax=0;ay=0}
  }
- if(p.ai&&p.dashCooldown<=0){p.dashCooldown=10000;p.dashTime=520;let dashDir=Math.hypot(p.vx,p.vy)>35?Math.atan2(p.vy,p.vx):p.dir;p.vx+=Math.cos(dashDir)*360;p.vy+=Math.sin(dashDir)*360}
+ if(p.ai&&p.dashCooldown<=0){
+  const prey=players[0];let dashX=Math.cos(p.dir),dashY=Math.sin(p.dir),attack=false;
+  if(prey&&!prey.finished){const dx=prey.x-p.x,dy=prey.y-p.y,dist=Math.hypot(dx,dy)||1,fx=dx/dist,fy=dy/dist,forward=dashX*fx+dashY*fy;const attackRange=210+p.skill*360;
+   if(dist<attackRange&&forward>-.18&&p.skill>(difficulty==='EASY'?.48:difficulty==='NORMAL'?.55:.58)){
+    const lead=Math.min(.42,dist/850),tx=prey.x+prey.vx*lead-p.x,ty=prey.y+prey.vy*lead-p.y,tl=Math.hypot(tx,ty)||1;dashX=tx/tl;dashY=ty/tl;attack=true;
+   }
+  }
+  if(!attack){const speed=Math.hypot(p.vx,p.vy);if(speed>35){dashX=p.vx/speed;dashY=p.vy/speed}}
+  p.dashCooldown=10000;p.dashTime=520;const boost=360+(attack?p.skill*115:0);p.vx+=dashX*boost;p.vy+=dashY*boost;
+ }
  let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=p.ai?520+p.skill*100:520;if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
  let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=p.ai?270+p.skill*65:570;if(p.dashTime>0)max*=1.75;let v=Math.hypot(p.vx,p.vy);if(v>max){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
  let proj=projectPath(s,p.x,p.y);p.pathPos=Math.max(0,Math.min(s.length,proj.d));if(proj.dist<=68)for(const cp of s.checkpoints){if(p.pathPos>=cp.d&&p.checkpointIndex<cp.index){p.checkpointD=cp.d;p.checkpointIndex=cp.index}}if(proj.dist>68||p.x<0||p.y<0||p.x>s.width||p.y>s.height){resetPlayer(p)}
@@ -246,7 +257,7 @@ function draw(now){let s=stages[stageIndex]||stages[0];ctx.clearRect(0,0,W,H);if
  players.forEach(drawRacer);ctx.restore();if(mode==='countdown'||mode==='race')drawMiniMap(s);
 }
 function drawMiniMap(s){
- const x=12,y=12,w=148,h=148,pad=9,scale=Math.min((w-pad*2)/s.width,(h-pad*2)/s.height),ox=x+(w-s.width*scale)/2,oy=y+(h-s.height*scale)/2;
+ if(!mapVisible)return;const x=12,y=54,w=Math.min(148,Math.max(88,W*.29)),h=w,pad=8,scale=Math.min((w-pad*2)/s.width,(h-pad*2)/s.height),ox=x+(w-s.width*scale)/2,oy=y+(h-s.height*scale)/2;
  ctx.save();ctx.fillStyle='#14272bea';ctx.fillRect(x,y,w,h);ctx.strokeStyle='#c49b5a';ctx.lineWidth=2;ctx.strokeRect(x+1,y+1,w-2,h-2);
  ctx.beginPath();s.path.forEach((p,i)=>i?ctx.lineTo(ox+p.x*scale,oy+p.y*scale):ctx.moveTo(ox+p.x*scale,oy+p.y*scale));ctx.strokeStyle='#d8c59a';ctx.lineWidth=Math.max(2,9*scale);ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
  const a=s.path[0],z=s.path[s.path.length-1];ctx.fillStyle='#f3d477';ctx.beginPath();ctx.arc(ox+a.x*scale,oy+a.y*scale,3.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ox+z.x*scale,oy+z.y*scale,3.5,0,Math.PI*2);ctx.fill();
@@ -258,6 +269,8 @@ function drawBackdrop(){ctx.fillStyle='#31543e';ctx.fillRect(0,0,W,H);for(let i=
 function loop(now){let dt=Math.min(40,now-(last||now));last=now;update(dt,now);draw(now);if(mode==='countdown'||mode==='race')requestAnimationFrame(loop)}
 function activateDash(p=players[0]){if(mode!=='race'||!p||p.finished||(p.dashCooldown||0)>0)return;p.dashCooldown=10000;p.dashTime=520;let dir=Math.hypot(p.vx,p.vy)>35?Math.atan2(p.vy,p.vx):p.dir;p.vx+=Math.cos(dir)*360;p.vy+=Math.sin(dir)*360}addEventListener('keydown',e=>{if(e.key==='Shift'&&!e.repeat){activateDash();e.preventDefault()}keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);addEventListener('blur',()=>keys={});
 const stick=$('stick'),nub=$('nub');function joyMove(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),m=Math.hypot(dx,dy),lim=38;if(m>lim){dx=dx/m*lim;dy=dy/m*lim}joy.x=dx/lim;joy.y=dy/lim;nub.style.transform='translate('+dx+'px,'+dy+'px)'}stick.addEventListener('pointerdown',e=>{stickOn=true;stick.setPointerCapture(e.pointerId);joyMove(e)});stick.addEventListener('pointermove',e=>{if(stickOn)joyMove(e)});function joyEnd(){stickOn=false;joy={x:0,y:0};nub.style.transform=''}stick.addEventListener('pointerup',joyEnd);stick.addEventListener('pointercancel',joyEnd);const dashButton=$('dashButton');dashButton.addEventListener('pointerdown',e=>{e.preventDefault();activateDash()});
+const mapToggle=$('mapToggle');function toggleMap(){mapVisible=!mapVisible;mapToggle.classList.toggle('off',!mapVisible);mapToggle.textContent=mapVisible?'MAP 숨기기':'MAP 보기';mapToggle.setAttribute('aria-pressed',String(mapVisible))}
+mapToggle.addEventListener('click',toggleMap);canvas.addEventListener('pointerdown',e=>{if(mode!=='race'&&mode!=='countdown')return;const rect=canvas.getBoundingClientRect(),px=e.clientX-rect.left,py=e.clientY-rect.top,w=Math.min(148,Math.max(88,W*.29));if(px>=12&&px<=12+w&&py>=54&&py<=54+w)toggleMap()});
 })();
 </script>
 </body>
