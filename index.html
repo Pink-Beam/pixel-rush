@@ -121,10 +121,10 @@ function updateObstacles(s,now){
    o.x=p.x;o.y=p.y;o.x2=p.x+nx*76;o.y2=p.y+ny*76;o.aiBlock=o.active||o.warning;
   }
   if(o.type==='spinner'){
-   o.x=p.x;o.y=p.y;o.x2=p.x+Math.cos(angle)*68;o.y2=p.y+Math.sin(angle)*68;o.aiBlock=true;
+   o.x=p.x;o.y=p.y;o.x2=p.x+Math.cos(angle)*46;o.y2=p.y+Math.sin(angle)*46;o.aiBlock=true;
   }
   if(o.type==='pendulum'){
-   o.x=p.x+nx*Math.sin(angle)*68;o.y=p.y+ny*Math.sin(angle)*68;o.x2=p.x-nx*20;o.y2=p.y-ny*20;o.aiBlock=true;
+   o.x=p.x+nx*Math.sin(angle)*52;o.y=p.y+ny*Math.sin(angle)*52;o.x2=p.x-nx*20;o.y2=p.y-ny*20;o.aiBlock=true;
   }
   if(o.type==='crusher'){
    o.active=phase<Math.PI*.58;o.warning=phase>Math.PI*.58&&phase<Math.PI*.92;o.aiBlock=o.active||o.warning;
@@ -166,7 +166,7 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
     const base=pointAt(s,best.d),bl=Math.hypot(base.tx,base.ty)||1,nx=-base.ty/bl,ny=base.tx/bl;
     const hx=best.type==='spinner'?best.x2:best.x,hy=best.type==='spinner'?best.y2:best.y;
     const sideOffset=(hx-base.x)*nx+(hy-base.y)*ny,preferred=sideOffset>=0?-1:1;
-    lane=preferred*(best.type==='spinner'?72:best.type==='pendulum'?68:62+p.skill*12);
+    lane=preferred*(best.type==='spinner'?56:best.type==='pendulum'?57:Math.min(56,48+p.skill*8));
    }
   }
   const targetD=Math.min(s.length-12,p.pathPos+look),targetBase=pointAt(s,targetD),tlen=Math.hypot(targetBase.tx,targetBase.ty)||1,tnx=-targetBase.ty/tlen,tny=targetBase.tx/tlen;
