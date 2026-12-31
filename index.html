@@ -288,7 +288,7 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
     const lead=Math.min(.42,dist/850),tx=prey.x+prey.vx*lead-p.x,ty=prey.y+prey.vy*lead-p.y,tl=Math.hypot(tx,ty)||1;dashX=tx/tl;dashY=ty/tl;attack=true;
    }
   }
-  if(!attack&&dashSafe){const forward=pointAt(s,Math.min(s.length-12,p.pathPos+90));const fl=Math.hypot(forward.tx,forward.ty)||1;dashX=forward.tx/fl;dashY=forward.ty/fl}else if(!dashSafe){p.dashCooldown=900;return}
+  if(!attack&&dashSafe){const forward=pointAt(s,Math.min(s.length-12,p.pathPos+90));const fl=Math.hypot(forward.tx,forward.ty)||1;dashX=forward.tx/fl;dashY=forward.ty/fl}else if(!dashSafe){p.dashCooldown=900}
   p.dashCooldown=10000+(1-p.skill)*8000;p.dashTime=520;if(p.id===0)sfx('dash');const boost=360;p.vx+=dashX*boost;p.vy+=dashY*boost;
  }
  let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=520;if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
