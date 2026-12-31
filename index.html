@@ -134,7 +134,7 @@ function makeMaze(seed,tier,number,theme){
  const mapSize=margin*2+(N-1)*spacing+210,walls=[];
  for(let row=0;row<N;row++)for(let col=0;col<N;col++)if(!pathSet.has(row*N+col))walls.push({x:margin+col*spacing,y:margin+row*spacing,seed:rand()});
  const checkpointCount=Math.max(2,Math.min(6,Math.floor(length/1700)));const checkpoints=Array.from({length:checkpointCount},(_,i)=>({d:length*(i+1)/(checkpointCount+1),index:i+1}));
- const stage={name:theme[0],bg:theme[1],road:theme[2],theme:theme[3],path:points,length,width:mapSize,height:mapSize,obstacles:[],walls,checkpoints,tier,number,seed,gridSize:N,spacing,margin};
+ const decorations=[];for(let y=42;y<mapSize-30;y+=86)for(let x=42;x<mapSize-30;x+=86){if(rand()>.76)continue;let near=Infinity;for(const p of points)near=Math.min(near,Math.hypot(x-p.x,y-p.y));if(near<178)continue;const roll=rand();decorations.push({x:x+(rand()-.5)*34,y:y+(rand()-.5)*34,seed:rand(),type:roll<.34?'tree':roll<.52?'flower':roll<.65?'rock':roll<.76?'stump':roll<.88?'garden':roll<.96?'pond':'cottage'})}const stage={name:theme[0],bg:theme[1],road:theme[2],theme:theme[3],path:points,length,width:mapSize,height:mapSize,obstacles:[],walls,decorations,checkpoints,tier,number,seed,gridSize:N,spacing,margin};
  const hazardTypes=['static','moving','electric','laser','missile','pop','spinner','pendulum','crusher','spikes','conveyor','wind','mine','falling','gate','fire','saw'];
  const unlockedByTier=[
   ['static','moving','spikes'],
@@ -168,9 +168,9 @@ function resumeGame(){if(mode!=='paused')return;const pausedFor=performance.now(
 function renderSettings(){const screen=settingsTab==='화면';panel.innerHTML='<h2>환경설정</h2><div class="settingsLayout"><nav class="settingsTabs"><button id="screenTab" class="'+(screen?'active':'')+'">화면</button><button id="soundTab" class="'+(!screen?'active':'')+'">음향</button></nav><section class="settingsContent">'+(screen?'<h3>화면 표시</h3><label class="settingRow"><span>미니맵</span><input id="miniMapOption" type="checkbox" '+(mapVisible?'checked':'')+'></label><label class="settingRow"><span>이동한 거리</span><input id="distanceOption" type="checkbox" '+(distanceVisible?'checked':'')+'></label><p class="hint">선택을 해제하면 경기 화면에서 해당 UI가 숨겨집니다.</p>':'<h3>음향 설정</h3><label class="settingRow"><span>전체 음량</span><input id="masterVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.master*100)+'"></label><label class="settingRow"><span>배경음</span><input id="bgmVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.bgm*100)+'"></label><label class="settingRow"><span>효과음</span><input id="sfxVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.sfx*100)+'"></label><p class="hint">배경음과 효과음의 음량을 각각 조절할 수 있습니다.</p>')+'</section></div><div class="row"><button class="secondary" id="settingsBack">뒤로</button></div>';$('screenTab').onclick=()=>{settingsTab='화면';renderSettings()};$('soundTab').onclick=()=>{settingsTab='음향';renderSettings()};$('settingsBack').onclick=renderPause;if(!screen){['masterVolume','bgmVolume','sfxVolume'].forEach((id,i)=>{const key=['master','bgm','sfx'][i],el=$(id);el.oninput=()=>{audioLevels[key]=Number(el.value)/100;initAudio();applyAudioLevels()}})}if(screen){$('miniMapOption').onchange=e=>{mapVisible=e.target.checked;mapToggle.classList.toggle('off',!mapVisible);mapToggle.textContent=mapVisible?'MAP 숨기기':'MAP 보기';mapToggle.setAttribute('aria-pressed',String(mapVisible))};$('distanceOption').onchange=e=>{distanceVisible=e.target.checked;$('distanceHud').style.display=distanceVisible?'block':'none'}}}
 $('pauseButton').addEventListener('click',pauseGame);
 
-const mobileCamera=()=>Math.min(W,H)<700?1.12:2;function startGame(){initAudio();sfx('menu');let s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){let p=spawnPoint(s,i);players.push({id:i,name:names[i],x:p.x,y:p.y,vx:0,vy:0,dir:Math.atan2(pointAt(s,p.d).ty,pointAt(s,p.d).tx),spawnLane:p.lane||0,color:colors[i],progress:0,pathPos:p.d,finished:false,finishTime:0,stun:0,knockbackTime:0,ai:i>0,skill:0,dashCooldown:i===0?0:2600+i*620,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.35+Math.random()*.4})}let skills={EASY:.34,NORMAL:.58,HARD:.78,HELL:.94},stageSkill=(stageIndex%30)/29*.12;players.slice(1).forEach(p=>{p.skill=Math.min(.99,skills[difficulty]+stageSkill);p.aggression=Math.min(1.2,.3+p.skill*.92)});mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent=difficulty+' · '+String((stageIndex%30)+1).padStart(2,'0')+' '+s.name;$('centerMessage').textContent='3';countdownStart=performance.now();camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();requestAnimationFrame(loop)}
+const mobileCamera=()=>Math.min(W,H)<700?1.12:2;function startGame(){initAudio();sfx('menu');let s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){let p=spawnPoint(s,i);players.push({id:i,name:names[i],x:p.x,y:p.y,vx:0,vy:0,dir:Math.atan2(pointAt(s,p.d).ty,pointAt(s,p.d).tx),spawnLane:p.lane||0,color:colors[i],progress:0,pathPos:p.d,finished:false,finishTime:0,stun:0,knockbackTime:0,ai:i>0,skill:0,dashCooldown:i===0?0:2600+i*620,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.35+Math.random()*.4})}let skills={EASY:.28,NORMAL:.5,HARD:.74,HELL:.94},stageSkill=(stageIndex%30)/29*.06;players.slice(1).forEach(p=>{p.skill=Math.min(.99,skills[difficulty]+stageSkill);p.aggression=.25+p.skill*.8});mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent=difficulty+' · '+String((stageIndex%30)+1).padStart(2,'0')+' '+s.name;$('centerMessage').textContent='3';countdownStart=performance.now();camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();requestAnimationFrame(loop)}
 function beginCountdown(){mode='countdown';countdownStart=performance.now();$('centerMessage').textContent='3'}
-function beginRace(){lastCountdownSfx=0;mode='race';raceStart=performance.now();players.forEach((p,i)=>{let q=spawnPoint(stages[stageIndex],i);p.x=q.x;p.y=q.y;p.spawnLane=q.lane||0;p.vx=p.vy=0;p.pathPos=q.d;p.progress=0;p.finished=false;p.dashCooldown=p.ai?2600+p.id*620:0;p.dashTime=0;p.checkpointD=0;p.checkpointIndex=0});camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();$('centerMessage').textContent='GO!';setTimeout(()=>{if(mode==='race')$('centerMessage').textContent=''},650)}
+function beginRace(){lastCountdownSfx=0;mode='race';raceStart=performance.now();players.forEach((p,i)=>{let q=spawnPoint(stages[stageIndex],i);p.x=q.x;p.y=q.y;p.spawnLane=q.lane||0;p.vx=p.vy=0;p.pathPos=q.d;p.progress=0;p.finished=false;p.dashCooldown=p.ai?10000+(1-p.skill)*8000:0;p.dashTime=0;p.checkpointD=0;p.checkpointIndex=0});camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();$('centerMessage').textContent='GO!';setTimeout(()=>{if(mode==='race')$('centerMessage').textContent=''},650)}
 function finishRace(){sfx('finish');mode='results';hud.style.display='none';overlay.style.display='grid';let order=[...players.filter(p=>p.finished).sort((a,b)=>a.finishTime-b.finishTime),...players.filter(p=>!p.finished)];panel.innerHTML='<div class="logo" style="font-size:42px">FINISH!</div><h2>경기 결과</h2><div id="resultList">'+order.map((p,i)=>'<div class="result"><span>'+(i+1)+'위 · <b style="color:'+p.color+'">'+p.name+'</b></span><span>'+(p.finished?(p.finishTime/1000).toFixed(2)+'초':'미완주')+'</span></div>').join('')+'</div><div class="row"><button class="secondary" id="lobby">로비로</button><button id="next">'+(stageIndex<tierOffset()+29?'다음 스테이지':'다시 도전')+'</button></div>';$('lobby').onclick=showLobby;$('next').onclick=()=>{stageIndex=stageIndex<tierOffset()+29?stageIndex+1:tierOffset();showStages()}}
 function resetPlayer(p){if(p.id===0&&performance.now()-(p.lastHitSfx||0)>380){sfx('hit');p.lastHitSfx=performance.now()}let s=stages[stageIndex],d=Number.isFinite(p.checkpointD)?p.checkpointD:0,q=pointAt(s,d);p.checkpointD=d;p.x=q.x;p.y=q.y;p.vx=p.vy=0;p.pathPos=d;p.progress=d/s.length;p.stun=650}
 function updateObstacles(s,now){
@@ -213,7 +213,7 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
  players.forEach(p=>{if(p.finished)return;p.stun=Math.max(0,p.stun-dt);p.knockbackTime=Math.max(0,(p.knockbackTime||0)-dt);p.dashCooldown=Math.max(0,(p.dashCooldown||0)-dt);p.dashTime=Math.max(0,(p.dashTime||0)-dt);let ax=0,ay=0;
  if(!p.ai){ax=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+joy.x;ay=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+joy.y}
  else{
-  const look=240+p.skill*330;let lane=p.spawnLane||0,brake=false,best=null,bestAhead=Infinity;
+  const look=300+p.skill*300;let lane=p.spawnLane||0,brake=false,best=null,bestAhead=Infinity;
   for(const o of s.obstacles){
    const ahead=o.d-p.pathPos;if(ahead<25||ahead>look+170)continue;
    const movingDanger=['electric','laser','gate','fire','spinner','pendulum','crusher','pop','spikes','missile','falling','mine'].includes(o.type);
@@ -230,10 +230,10 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
     const base=pointAt(s,best.d),bl=Math.hypot(base.tx,base.ty)||1,nx=-base.ty/bl,ny=base.tx/bl;
     const hx=best.type==='spinner'?best.x2:best.x,hy=best.type==='spinner'?best.y2:best.y;
     const sideOffset=(hx-base.x)*nx+(hy-base.y)*ny,preferred=sideOffset>=0?-1:1;
-    lane+=preferred*(best.type==='spinner'?38:best.type==='pendulum'?38:Math.min(38,30+p.skill*8));
+    lane+=preferred*(best.type==='spinner'?38:best.type==='pendulum'?38:Math.min(42,22+p.skill*20));
    }
   }
-  const targetD=Math.min(s.length-12,p.pathPos+Math.min(132,88+p.skill*24)),targetBase=pointAt(s,targetD),tlen=Math.hypot(targetBase.tx,targetBase.ty)||1,tnx=-targetBase.ty/tlen,tny=targetBase.tx/tlen;
+  const targetD=Math.min(s.length-12,p.pathPos+Math.min(150,72+p.skill*78)),targetBase=pointAt(s,targetD),tlen=Math.hypot(targetBase.tx,targetBase.ty)||1,tnx=-targetBase.ty/tlen,tny=targetBase.tx/tlen;
   let rivalLane=0,nearestRival=null,rivalScore=Infinity;for(const rival of players){if(rival===p||rival.finished)continue;const gap=Math.abs(rival.pathPos-p.pathPos),side=(rival.x-targetBase.x)*tnx+(rival.y-targetBase.y)*tny;if(gap<250&&Math.abs(side)<125){const score=gap+Math.abs(side)*.7;if(score<rivalScore){rivalScore=score;nearestRival={rival,side,gap}}}}if(nearestRival&&nearestRival.gap<190){rivalLane=Math.sign(nearestRival.side||((p.id%2)?1:-1))*Math.min(34,nearestRival.gap*.18)*p.aggression}const target={x:targetBase.x+tnx*(lane+rivalLane),y:targetBase.y+tny*(lane+rivalLane)};
   let dx=target.x-p.x,dy=target.y-p.y,dist=Math.max(1,Math.hypot(dx,dy));ax=dx/dist;ay=dy/dist;
   const here=pointAt(s,p.pathPos+24),aheadTurn=pointAt(s,Math.min(s.length-12,p.pathPos+155)),hl=Math.hypot(here.tx,here.ty)||1,al=Math.hypot(aheadTurn.tx,aheadTurn.ty)||1,turnDot=(here.tx*aheadTurn.tx+here.ty*aheadTurn.ty)/(hl*al);
@@ -242,16 +242,16 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
  }
  if(p.ai&&p.dashCooldown<=0){
   const prey=players[0];let dashX=Math.cos(p.dir),dashY=Math.sin(p.dir),attack=false;
-  if(prey&&!prey.finished){const dx=prey.x-p.x,dy=prey.y-p.y,dist=Math.hypot(dx,dy)||1,fx=dx/dist,fy=dy/dist,forward=dashX*fx+dashY*fy;const attackRange=210+p.skill*360;
+  if(prey&&!prey.finished){const dx=prey.x-p.x,dy=prey.y-p.y,dist=Math.hypot(dx,dy)||1,fx=dx/dist,fy=dy/dist,forward=dashX*fx+dashY*fy;const attackRange=150+p.skill*420;
    if(dist<attackRange&&forward>-.18&&p.skill>(difficulty==='EASY'?.48:difficulty==='NORMAL'?.55:.58)){
     const lead=Math.min(.42,dist/850),tx=prey.x+prey.vx*lead-p.x,ty=prey.y+prey.vy*lead-p.y,tl=Math.hypot(tx,ty)||1;dashX=tx/tl;dashY=ty/tl;attack=true;
    }
   }
   if(!attack){const speed=Math.hypot(p.vx,p.vy);if(speed>35){dashX=p.vx/speed;dashY=p.vy/speed}}
-  p.dashCooldown=10000;p.dashTime=520;if(p.id===0)sfx('dash');const boost=360+(attack?p.skill*115:0);p.vx+=dashX*boost;p.vy+=dashY*boost;
+  p.dashCooldown=10000+(1-p.skill)*8000;p.dashTime=520;if(p.id===0)sfx('dash');const boost=360;p.vx+=dashX*boost;p.vy+=dashY*boost;
  }
- let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=p.ai?520+p.skill*100:520;if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
- let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=p.ai?270+p.skill*65:570;if(p.dashTime>0)max*=1.75;let v=Math.hypot(p.vx,p.vy);if(v>max&&p.knockbackTime<=0){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
+ let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=520;if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
+ let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=570;if(p.dashTime>0)max*=1.75;let v=Math.hypot(p.vx,p.vy);if(v>max&&p.knockbackTime<=0){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
  let proj=projectPath(s,p.x,p.y);p.pathPos=Math.max(0,Math.min(s.length,proj.d));if(proj.dist<=68){for(const cp of s.checkpoints){if(p.pathPos>=cp.d&&p.checkpointIndex<cp.index){p.checkpointD=cp.d;p.checkpointIndex=cp.index;if(p.id===0)sfx('checkpoint')}}}if(proj.dist>68||p.x<0||p.y<0||p.x>s.width||p.y>s.height){resetPlayer(p)}
  for(let o of s.obstacles){
   if(!o.active)continue;
@@ -287,15 +287,27 @@ function drawTrack(s){
  traceTrack(s);ctx.strokeStyle='rgba(95,67,39,.28)';ctx.lineWidth=1.5;ctx.setLineDash([3,18]);ctx.stroke();ctx.setLineDash([]);
  ctx.restore();
 }
-function draw(now){let s=stages[stageIndex]||stages[0];ctx.clearRect(0,0,W,H);if(mode==='lobby'||mode==='results'){drawBackdrop();return}if(mode==='countdown')updateObstacles(s,now);ctx.save();ctx.translate(W/2,H/2);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-camera.x,-camera.y);ctx.fillStyle=s.bg;ctx.fillRect(0,0,s.width,s.height);ctx.save();ctx.globalAlpha=.78;ctx.fillStyle=ctx.createPattern(terrainTexture,'repeat');ctx.fillRect(0,0,s.width,s.height);ctx.restore();const vignette=ctx.createRadialGradient(s.width*.5,s.height*.5,Math.min(s.width,s.height)*.12,s.width*.5,s.height*.5,Math.max(s.width,s.height)*.72);vignette.addColorStop(0,'rgba(255,255,255,.035)');vignette.addColorStop(1,'rgba(0,0,0,.25)');ctx.fillStyle=vignette;ctx.fillRect(0,0,s.width,s.height)
+function draw(now){let s=stages[stageIndex]||stages[0];ctx.clearRect(0,0,W,H);if(mode==='lobby'||mode==='results'){drawBackdrop();return}if(mode==='countdown')updateObstacles(s,now);ctx.save();ctx.translate(W/2,H/2);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-camera.x,-camera.y);ctx.fillStyle=s.bg;ctx.fillRect(0,0,s.width,s.height);ctx.save();ctx.globalAlpha=.78;ctx.fillStyle=ctx.createPattern(terrainTexture,'repeat');ctx.fillRect(0,0,s.width,s.height);ctx.restore();
+ if(s.decorations){for(const d of s.decorations){ctx.save();const x=d.x,y=d.y,sc=.72+d.seed*.55;
+  if(d.type==='tree'){ctx.fillStyle='rgba(36,54,28,.24)';ctx.beginPath();ctx.ellipse(x+5,y+10,25*sc,13*sc,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#765438';ctx.fillRect(x-4*sc,y-2*sc,8*sc,22*sc);for(let k=0;k<4;k++){ctx.fillStyle=['#47783e','#5e9147','#76a653','#3f6d39'][(k+Math.floor(d.seed*8))%4];ctx.beginPath();ctx.arc(x+Math.cos(k*1.7+d.seed)*10*sc,y-8*sc+Math.sin(k*2.1)*9*sc,14*sc,0,Math.PI*2);ctx.fill()}}
+  else if(d.type==='flower'){for(let k=0;k<7;k++){const fx=x+(k%3-1)*10*sc,fy=y+(Math.floor(k/3)-1)*9*sc;ctx.strokeStyle='#477b3d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(fx,fy+5*sc);ctx.lineTo(fx,fy);ctx.stroke();ctx.fillStyle=['#f8e8a5','#f2b9c8','#fff4dc','#c7b7ec'][(k+Math.floor(d.seed*9))%4];ctx.beginPath();ctx.arc(fx,fy,3.5*sc,0,Math.PI*2);ctx.fill()}}
+  else if(d.type==='rock'){ctx.fillStyle='#777f70';ctx.beginPath();ctx.ellipse(x,y,13*sc,9*sc,-.25,0,Math.PI*2);ctx.fill()}
+  else if(d.type==='stump'){ctx.fillStyle='#775239';ctx.beginPath();ctx.ellipse(x,y+3*sc,9*sc,7*sc,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#c79b63';ctx.beginPath();ctx.ellipse(x,y,8*sc,5*sc,0,0,Math.PI*2);ctx.fill()}
+  else if(d.type==='garden'){ctx.fillStyle='#8a6841';ctx.fillRect(x-17*sc,y-10*sc,34*sc,21*sc);for(let k=0;k<4;k++){ctx.strokeStyle='#547f3e';ctx.lineWidth=3*sc;ctx.beginPath();ctx.moveTo(x-12*sc+k*8*sc,y+6*sc);ctx.lineTo(x-12*sc+k*8*sc,y-5*sc);ctx.stroke()}}
+  else if(d.type==='pond'){ctx.fillStyle='#789d68';ctx.beginPath();ctx.ellipse(x,y,22*sc,14*sc,-.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#75c2c2';ctx.beginPath();ctx.ellipse(x,y-1*sc,17*sc,10*sc,-.2,0,Math.PI*2);ctx.fill()}
+  else{ctx.fillStyle='#ead7a7';ctx.fillRect(x-17*sc,y-11*sc,34*sc,21*sc);ctx.fillStyle='#a85e49';ctx.beginPath();ctx.moveTo(x-21*sc,y-10*sc);ctx.lineTo(x,y-25*sc);ctx.lineTo(x+21*sc,y-10*sc);ctx.closePath();ctx.fill()}
+  ctx.restore();}}const vignette=ctx.createRadialGradient(s.width*.5,s.height*.5,Math.min(s.width,s.height)*.12,s.width*.5,s.height*.5,Math.max(s.width,s.height)*.72);vignette.addColorStop(0,'rgba(255,255,255,.035)');vignette.addColorStop(1,'rgba(0,0,0,.25)');ctx.fillStyle=vignette;ctx.fillRect(0,0,s.width,s.height)
  if(s.walls){for(const wall of s.walls){
   const wx=wall.x,wy=wall.y,sz=s.spacing*.72;
   ctx.save();ctx.shadowColor='rgba(31,54,25,.38)';ctx.shadowBlur=10;ctx.shadowOffsetY=7;
-  // Rounded hedge base with layered leaf clusters
+  if(wall.seed>.78){ctx.fillStyle='#76543b';ctx.fillRect(wx-sz*.13,wy-sz*.18,sz*.26,sz*.62);ctx.fillStyle='#4d813d';for(let k=0;k<5;k++){ctx.beginPath();ctx.arc(wx+Math.cos(k*1.25)*sz*.24,wy-sz*.16+Math.sin(k*1.8)*sz*.2,sz*.24,0,Math.PI*2);ctx.fill()}}
+  else if(wall.seed>.58){ctx.fillStyle='#7b806e';ctx.beginPath();ctx.ellipse(wx,wy,sz*.34,sz*.25,-.2,0,Math.PI*2);ctx.fill()}
+  else {
   ctx.fillStyle='#416d36';ctx.beginPath();ctx.roundRect(wx-sz/2,wy-sz/2,sz,sz,12);ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;
   const greens=['#5f963f','#76a94b','#4f8138','#8ab85a'];
   for(let k=0;k<9;k++){const a=(k*2.399+wall.seed*8),rr=sz*.27;const lx=wx+Math.cos(a)*rr,ly=wy+Math.sin(a)*rr;ctx.fillStyle=greens[(k+Math.floor(wall.seed*10))%greens.length];ctx.beginPath();ctx.arc(lx,ly,sz*.16,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(225,246,169,.25)';ctx.beginPath();ctx.arc(lx-sz*.04,ly-sz*.05,sz*.065,0,Math.PI*2);ctx.fill()}
   if(wall.seed>.48){ctx.fillStyle=wall.seed>.75?'#f5d7e5':'#fff0a7';for(let k=0;k<3;k++){const a=wall.seed*9+k*2.1;const fx=wx+Math.cos(a)*sz*.24,fy=wy+Math.sin(a)*sz*.24;ctx.beginPath();ctx.arc(fx,fy,2.7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e6a1a7';ctx.beginPath();ctx.arc(fx+2,fy-2,1.5,0,Math.PI*2);ctx.fill();ctx.fillStyle=wall.seed>.75?'#f5d7e5':'#fff0a7'}}
+  }
   ctx.restore();
  }}
  drawTrack(s);
