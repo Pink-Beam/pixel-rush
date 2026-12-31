@@ -96,7 +96,7 @@ function makeMaze(seed,tier,number,theme){
  }
  return stage
 }
-const stages=[];for(let tier=0;tier<4;tier++)for(let i=0;i<20;i++)stages.push(makeMaze(8101+tier*1009+i*71,tier,i+1,themes[(i+tier*3)%20]));
+const stages=[];for(let tier=0;tier<4;tier++)for(let i=0;i<30;i++)stages.push(makeMaze(8101+tier*1009+i*71,tier,i+1,themes[(i+tier*3)%20]));
 function pointAt(s,d){const a=s.path;if(d<=0)return {x:a[0].x,y:a[0].y,tx:a[1].x-a[0].x,ty:a[1].y-a[0].y};if(d>=s.length){let p=a[a.length-1],q=a[a.length-2];return {x:p.x,y:p.y,tx:p.x-q.x,ty:p.y-q.y}}let lo=1;while(lo<a.length&&a[lo].d<d)lo++;let p=a[lo-1],q=a[lo],t=(d-p.d)/(q.d-p.d);return {x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t,tx:q.x-p.x,ty:q.y-p.y}}
 function projectPath(s,x,y){let best={dist:1e9,d:0,x:0,y:0};for(let i=1;i<s.path.length;i++){let a=s.path[i-1],b=s.path[i],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/l2)),px=a.x+dx*t,py=a.y+dy*t,dist=Math.hypot(x-px,y-py);if(dist<best.dist)best={dist,d:a.d+Math.sqrt(l2)*t,x:px,y:py,tx:dx,ty:dy}}return best}
 function showLobby(){mode='lobby';hud.style.display='none';overlay.style.display='grid';panel.innerHTML='<div class="logo">PIXEL RUSH</div><div class="sub">복잡한 미로 코스를 돌파하고 결승선까지 달려라!</div><button id="single" style="width:80%;font-size:20px">싱글 플레이</button><p class="hint" style="margin-top:22px">PC: WASD / 방향키 이동 · 레이서와 접촉 시 서로 밀림<br>모바일: 왼쪽 조이스틱으로 이동</p>';$('single').onclick=showDifficulty}
@@ -160,11 +160,13 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
    if((o.active||o.warning||o.type==='moving'||o.type==='saw'||o.type==='conveyor'||o.type==='wind')&&dist<danger&&ahead<bestAhead){best=o;bestAhead=ahead}
   }
   if(best){
-   const fullBlock=['electric','laser','gate','fire','spinner','pendulum'].includes(best.type);
+   const fullBlock=['electric','laser','gate','fire'].includes(best.type);
    if(fullBlock){brake=true}
    else{
-    const base=pointAt(s,best.d),bl=Math.hypot(base.tx,base.ty)||1,nx=-base.ty/bl,ny=base.tx/bl,sideOffset=(best.x-base.x)*nx+(best.y-base.y)*ny;
-    const preferred=sideOffset>=0?-1:1;lane=preferred*(62+p.skill*12);
+    const base=pointAt(s,best.d),bl=Math.hypot(base.tx,base.ty)||1,nx=-base.ty/bl,ny=base.tx/bl;
+    const hx=best.type==='spinner'?best.x2:best.x,hy=best.type==='spinner'?best.y2:best.y;
+    const sideOffset=(hx-base.x)*nx+(hy-base.y)*ny,preferred=sideOffset>=0?-1:1;
+    lane=preferred*(best.type==='spinner'?72:best.type==='pendulum'?68:62+p.skill*12);
    }
   }
   const targetD=Math.min(s.length-12,p.pathPos+look),targetBase=pointAt(s,targetD),tlen=Math.hypot(targetBase.tx,targetBase.ty)||1,tnx=-targetBase.ty/tlen,tny=targetBase.tx/tlen;
