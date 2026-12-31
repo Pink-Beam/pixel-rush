@@ -295,10 +295,14 @@ function netJoin(code){
  const peer=new Peer(undefined,{debug:0});net.peer=peer;peer.on('open',()=>{const c=peer.connect(code,{reliable:true});net.hostConn=c;c.on('open',()=>netSend(c,{type:'hello',name:playerNickname,peerId:peer.id}));c.on('data',netClientData);c.on('error',()=>{alert('방 연결에 실패했어. 코드를 확인해줘.');netReset();showLobby()});c.on('close',()=>{if(net.role==='client'&&!net.migrating){if(net.started&&mode==='results')netElectHost();else{alert('방 연결이 종료됐어.');netReset();showLobby()}}})});peer.on('error',e=>{alert('접속 실패: '+(e.message||e.type));netReset();showLobby()});
 }
 function netElectHost(){
- if(net.migrating)return;net.migrating=true;const remaining=net.roster.filter(p=>p.id!==0).sort((a,b)=>a.id-b.id),leader=remaining[0];if(!leader){netReset();showLobby();return}
+ if(net.migrating)return;net.migrating=true;const oldCode=net.code,remaining=net.roster.filter(p=>p.id!==0).sort((a,b)=>a.id-b.id),leader=remaining[0];if(!leader){netReset();showLobby();return}
  net.roster=remaining.map((p,i)=>({...p,id:i,ready:true,conn:null}));net.localId=net.roster.findIndex(p=>p.peerId===net.peer.id);
- if(net.localId===0){net.role='host';net.connections=[];net.started=false;net.migrating=false;net.peer.on('connection',netHostConn);net.roster[0].peerId=net.peer.id;netRoomRender()}
- else{net.role='client';const h=net.roster[0],c=net.peer.connect(h.peerId,{reliable:true});net.hostConn=c;c.on('open',()=>netSend(c,{type:'rejoin',peerId:net.peer.id,name:playerNickname}));c.on('data',d=>{if(d.type==='migrated'){net.localId=d.slot;net.roster=d.roster;net.selectedMap=d.selectedMap;net.code=d.code;net.started=false;net.migrating=false}else netClientData(d)});c.on('error',()=>{net.migrating=false;alert('새 방장에게 연결하지 못했어.');netReset();showLobby()})}
+ if(net.localId===0){
+  try{net.peer.destroy()}catch(e){}net.connections=[];net.started=false;
+  setTimeout(()=>{const peer=new Peer(oldCode,{debug:0});net.peer=peer;peer.on('open',id=>{net.code=id;net.roster[0].peerId=id;net.role='host';net.migrating=false;peer.on('connection',netHostConn);netRoomRender()});peer.on('error',()=>{net.migrating=false;alert('방장 권한을 넘기는 중 문제가 발생했어.');netReset();showLobby()})},700);
+ }else{
+  net.role='client';setTimeout(()=>{const c=net.peer.connect(oldCode,{reliable:true});net.hostConn=c;c.on('open',()=>netSend(c,{type:'rejoin',peerId:net.peer.id,name:playerNickname}));c.on('data',d=>{if(d.type==='migrated'){net.localId=d.slot;net.roster=d.roster;net.selectedMap=d.selectedMap;net.code=d.code;net.started=false;net.migrating=false}else netClientData(d)});c.on('error',()=>{if(!net.migrating)return;net.migrating=false;alert('새 방장에게 연결하지 못했어.');netReset();showLobby()})},950);
+ }
 }
 function netLeaveRoom(){if(net.role==='host'&&net.roster.length>1){netBroadcast({type:'hostLeaving'});setTimeout(()=>{netReset();showLobby()},450)}else{netReset();showLobby()}}
 function netBuild(){
@@ -348,7 +352,7 @@ function finishRace(){
  if(mode==='results')return;sfx('finish');mode='results';hud.style.display='none';overlay.style.display='grid';
  const finishers=players.filter(p=>p.finished).sort((a,b)=>a.finishTime-b.finishTime),retired=players.filter(p=>!p.finished),allRetired=finishers.length===0;
  const order=[...finishers,...retired];
- const rows=allRetired?'<div class="result"><b>전원 리타이어</b><span>완주자 없음</span></div>':order.map((p,i)=>'<div class="result"><span>'+(p.finished?(i+1)+'위 · ':'')+'<b style="color:'+p.color+'">'+safeText(p.name)+'</b></span><span>'+(p.finished?(p.finishTime/1000).toFixed(2)+'초':'리타이어')+'</span></div>').join('');
+ const rows=order.map((p,i)=>'<div class="result"><span>'+(p.finished?(i+1)+'위 · ':'')+'<b style="color:'+p.color+'">'+safeText(p.name)+'</b></span><span>'+(p.finished?(p.finishTime/1000).toFixed(2)+'초':'리타이어')+'</span></div>').join('');
  if(net.role==='host'){
   panel.innerHTML='<div class="logo" style="font-size:42px">'+(allRetired?'RETIRED':'FINISH!')+'</div><h2>경기 결과</h2><div id="resultList">'+rows+'</div><p class="hint">모든 참가자가 골인하거나 제한시간 5분이 지나면 경기가 종료돼.</p><div class="row"><button class="secondary" id="againOnline">다시하기</button><button class="secondary" id="changeMapOnline">맵 바꾸기</button><button id="leaveOnline">나가기</button></div>';
   $('againOnline').onclick=()=>{net.started=false;netStart()};
