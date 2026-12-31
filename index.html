@@ -167,16 +167,18 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
     const base=pointAt(s,best.d),bl=Math.hypot(base.tx,base.ty)||1,nx=-base.ty/bl,ny=base.tx/bl;
     const hx=best.type==='spinner'?best.x2:best.x,hy=best.type==='spinner'?best.y2:best.y;
     const sideOffset=(hx-base.x)*nx+(hy-base.y)*ny,preferred=sideOffset>=0?-1:1;
-    lane=preferred*(best.type==='spinner'?56:best.type==='pendulum'?57:Math.min(56,48+p.skill*8));
+    lane=preferred*(best.type==='spinner'?38:best.type==='pendulum'?38:Math.min(38,30+p.skill*8));
    }
   }
-  const targetD=Math.min(s.length-12,p.pathPos+look),targetBase=pointAt(s,targetD),tlen=Math.hypot(targetBase.tx,targetBase.ty)||1,tnx=-targetBase.ty/tlen,tny=targetBase.tx/tlen;
+  const targetD=Math.min(s.length-12,p.pathPos+Math.min(132,88+p.skill*24)),targetBase=pointAt(s,targetD),tlen=Math.hypot(targetBase.tx,targetBase.ty)||1,tnx=-targetBase.ty/tlen,tny=targetBase.tx/tlen;
   const target={x:targetBase.x+tnx*lane,y:targetBase.y+tny*lane};
   let dx=target.x-p.x,dy=target.y-p.y,dist=Math.max(1,Math.hypot(dx,dy));ax=dx/dist;ay=dy/dist;
+  const here=pointAt(s,p.pathPos+24),aheadTurn=pointAt(s,Math.min(s.length-12,p.pathPos+155)),hl=Math.hypot(here.tx,here.ty)||1,al=Math.hypot(aheadTurn.tx,aheadTurn.ty)||1,turnDot=(here.tx*aheadTurn.tx+here.ty*aheadTurn.ty)/(hl*al);
+  if(turnDot<.72){const turnFactor=Math.max(.48,turnDot+.28);p.vx*=Math.pow(turnFactor,dt/90);p.vy*=Math.pow(turnFactor,dt/90)}
   if(brake){p.vx*=Math.pow(.008,dt/1000);p.vy*=Math.pow(.008,dt/1000);ax=0;ay=0}
  }
- let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=p.ai?280+p.skill*260:520;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
- let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=p.ai?340+p.skill*210:570,v=Math.hypot(p.vx,p.vy);if(v>max){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
+ let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=p.ai?520+p.skill*100:520;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
+ let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=p.ai?270+p.skill*65:570,v=Math.hypot(p.vx,p.vy);if(v>max){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
  let proj=projectPath(s,p.x,p.y);p.pathPos=Math.max(0,Math.min(s.length,proj.d));if(proj.dist>68||p.x<0||p.y<0||p.x>s.width||p.y>s.height){resetPlayer(p)}
  for(let o of s.obstacles){
   if(!o.active)continue;
