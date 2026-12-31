@@ -168,9 +168,9 @@ function resumeGame(){if(mode!=='paused')return;const pausedFor=performance.now(
 function renderSettings(){const screen=settingsTab==='화면';panel.innerHTML='<h2>환경설정</h2><div class="settingsLayout"><nav class="settingsTabs"><button id="screenTab" class="'+(screen?'active':'')+'">화면</button><button id="soundTab" class="'+(!screen?'active':'')+'">음향</button></nav><section class="settingsContent">'+(screen?'<h3>화면 표시</h3><label class="settingRow"><span>미니맵</span><input id="miniMapOption" type="checkbox" '+(mapVisible?'checked':'')+'></label><label class="settingRow"><span>이동한 거리</span><input id="distanceOption" type="checkbox" '+(distanceVisible?'checked':'')+'></label><p class="hint">선택을 해제하면 경기 화면에서 해당 UI가 숨겨집니다.</p>':'<h3>음향 설정</h3><label class="settingRow"><span>전체 음량</span><input id="masterVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.master*100)+'"></label><label class="settingRow"><span>배경음</span><input id="bgmVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.bgm*100)+'"></label><label class="settingRow"><span>효과음</span><input id="sfxVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.sfx*100)+'"></label><p class="hint">배경음과 효과음의 음량을 각각 조절할 수 있습니다.</p>')+'</section></div><div class="row"><button class="secondary" id="settingsBack">뒤로</button></div>';$('screenTab').onclick=()=>{settingsTab='화면';renderSettings()};$('soundTab').onclick=()=>{settingsTab='음향';renderSettings()};$('settingsBack').onclick=renderPause;if(!screen){['masterVolume','bgmVolume','sfxVolume'].forEach((id,i)=>{const key=['master','bgm','sfx'][i],el=$(id);el.oninput=()=>{audioLevels[key]=Number(el.value)/100;initAudio();applyAudioLevels()}})}if(screen){$('miniMapOption').onchange=e=>{mapVisible=e.target.checked;mapToggle.classList.toggle('off',!mapVisible);mapToggle.textContent=mapVisible?'MAP 숨기기':'MAP 보기';mapToggle.setAttribute('aria-pressed',String(mapVisible))};$('distanceOption').onchange=e=>{distanceVisible=e.target.checked;$('distanceHud').style.display=distanceVisible?'block':'none'}}}
 $('pauseButton').addEventListener('click',pauseGame);
 
-function startGame(){initAudio();sfx('menu');let s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){let p=spawnPoint(s,i);players.push({id:i,name:names[i],x:p.x,y:p.y,vx:0,vy:0,dir:Math.atan2(pointAt(s,p.d).ty,pointAt(s,p.d).tx),spawnLane:p.lane||0,color:colors[i],progress:0,pathPos:p.d,finished:false,finishTime:0,stun:0,knockbackTime:0,ai:i>0,skill:0,dashCooldown:i===0?0:2600+i*620,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.35+Math.random()*.4})}let skills={EASY:.34,NORMAL:.58,HARD:.78,HELL:.94},stageSkill=(stageIndex%30)/29*.12;players.slice(1).forEach(p=>{p.skill=Math.min(.99,skills[difficulty]+stageSkill);p.aggression=Math.min(1.2,.3+p.skill*.92)});mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent=difficulty+' · '+String((stageIndex%30)+1).padStart(2,'0')+' '+s.name;$('centerMessage').textContent='3';countdownStart=performance.now();camera.x=players[0].x;camera.y=players[0].y;camera.zoom=2;requestAnimationFrame(loop)}
+const mobileCamera=()=>Math.min(W,H)<700?1.12:2;function startGame(){initAudio();sfx('menu');let s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){let p=spawnPoint(s,i);players.push({id:i,name:names[i],x:p.x,y:p.y,vx:0,vy:0,dir:Math.atan2(pointAt(s,p.d).ty,pointAt(s,p.d).tx),spawnLane:p.lane||0,color:colors[i],progress:0,pathPos:p.d,finished:false,finishTime:0,stun:0,knockbackTime:0,ai:i>0,skill:0,dashCooldown:i===0?0:2600+i*620,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.35+Math.random()*.4})}let skills={EASY:.34,NORMAL:.58,HARD:.78,HELL:.94},stageSkill=(stageIndex%30)/29*.12;players.slice(1).forEach(p=>{p.skill=Math.min(.99,skills[difficulty]+stageSkill);p.aggression=Math.min(1.2,.3+p.skill*.92)});mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent=difficulty+' · '+String((stageIndex%30)+1).padStart(2,'0')+' '+s.name;$('centerMessage').textContent='3';countdownStart=performance.now();camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();requestAnimationFrame(loop)}
 function beginCountdown(){mode='countdown';countdownStart=performance.now();$('centerMessage').textContent='3'}
-function beginRace(){lastCountdownSfx=0;mode='race';raceStart=performance.now();players.forEach((p,i)=>{let q=spawnPoint(stages[stageIndex],i);p.x=q.x;p.y=q.y;p.spawnLane=q.lane||0;p.vx=p.vy=0;p.pathPos=q.d;p.progress=0;p.finished=false;p.dashCooldown=p.ai?2600+p.id*620:0;p.dashTime=0;p.checkpointD=0;p.checkpointIndex=0});camera.x=players[0].x;camera.y=players[0].y;camera.zoom=2;$('centerMessage').textContent='GO!';setTimeout(()=>{if(mode==='race')$('centerMessage').textContent=''},650)}
+function beginRace(){lastCountdownSfx=0;mode='race';raceStart=performance.now();players.forEach((p,i)=>{let q=spawnPoint(stages[stageIndex],i);p.x=q.x;p.y=q.y;p.spawnLane=q.lane||0;p.vx=p.vy=0;p.pathPos=q.d;p.progress=0;p.finished=false;p.dashCooldown=p.ai?2600+p.id*620:0;p.dashTime=0;p.checkpointD=0;p.checkpointIndex=0});camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();$('centerMessage').textContent='GO!';setTimeout(()=>{if(mode==='race')$('centerMessage').textContent=''},650)}
 function finishRace(){sfx('finish');mode='results';hud.style.display='none';overlay.style.display='grid';let order=[...players.filter(p=>p.finished).sort((a,b)=>a.finishTime-b.finishTime),...players.filter(p=>!p.finished)];panel.innerHTML='<div class="logo" style="font-size:42px">FINISH!</div><h2>경기 결과</h2><div id="resultList">'+order.map((p,i)=>'<div class="result"><span>'+(i+1)+'위 · <b style="color:'+p.color+'">'+p.name+'</b></span><span>'+(p.finished?(p.finishTime/1000).toFixed(2)+'초':'미완주')+'</span></div>').join('')+'</div><div class="row"><button class="secondary" id="lobby">로비로</button><button id="next">'+(stageIndex<tierOffset()+29?'다음 스테이지':'다시 도전')+'</button></div>';$('lobby').onclick=showLobby;$('next').onclick=()=>{stageIndex=stageIndex<tierOffset()+29?stageIndex+1:tierOffset();showStages()}}
 function resetPlayer(p){if(p.id===0&&performance.now()-(p.lastHitSfx||0)>380){sfx('hit');p.lastHitSfx=performance.now()}let s=stages[stageIndex],d=Number.isFinite(p.checkpointD)?p.checkpointD:0,q=pointAt(s,d);p.checkpointD=d;p.x=q.x;p.y=q.y;p.vx=p.vy=0;p.pathPos=d;p.progress=d/s.length;p.stun=650}
 function updateObstacles(s,now){
@@ -269,7 +269,7 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
  if(p.pathPos>=s.length-30){p.finished=true;p.finishTime=now-raceStart;p.progress=1}else p.progress=p.pathPos/s.length;
  });
  for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){let a=players[i],b=players[j];if(a.finished||b.finished)continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<30){if((a.id===0||b.id===0)&&now-lastCollisionSfx>145){sfx('collision');lastCollisionSfx=now}let nx=d?dx/d:(i%2?1:-1),ny=d?dy/d:0,overlap=30-d;a.x-=nx*overlap*.5;a.y-=ny*overlap*.5;b.x+=nx*overlap*.5;b.y+=ny*overlap*.5;let rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;const aDashing=a.dashTime>0,bDashing=b.dashTime>0;if(rel < -8){let impulse=Math.max(95,Math.min(180,Math.max(0,-rel)*1.25));if((aDashing&&a.id!==0)||(bDashing&&b.id!==0)||(aDashing&&bDashing))impulse*=.55;let aMul=(aDashing&&bDashing)?3:(aDashing?0:(bDashing?3:1));let bMul=(aDashing&&bDashing)?3:(bDashing?0:(aDashing?3:1));a.knockbackTime=110;b.knockbackTime=110;if(aDashing){a.vx=0;a.vy=0}else{a.vx-=nx*impulse*aMul;a.vy-=ny*impulse*aMul}if(bDashing){b.vx=0;b.vy=0}else{b.vx+=nx*impulse*bMul;b.vy+=ny*impulse*bMul}}}}
- let me=players[0];let halfW=W/(2*camera.zoom),halfH=H/(2*camera.zoom);let targetX=Math.max(halfW,Math.min(s.width-halfW,me.x)),targetY=Math.max(halfH,Math.min(s.height-halfH,me.y));camera.x+=(targetX-camera.x)*(1-Math.exp(-dt/850));camera.y+=(targetY-camera.y)*(1-Math.exp(-dt/850));camera.zoom+=(2-camera.zoom)*(1-Math.exp(-dt/850));$('progressFill').style.width=(me.progress*100)+'%';$('distanceHud').textContent='이동 거리 '+Math.max(0,Math.round(me.pathPos))+' m';$('distanceHud').style.display=distanceVisible?'block':'none';$('placeText').textContent='순위 '+(1+players.filter(p=>p.progress>me.progress).length)+'/'+players.length;$('markers').innerHTML=players.map(p=>'<i class="marker" style="left:'+p.progress*100+'%;background:'+p.color+'"></i>').join('');const cd=players[0]?.dashCooldown||0,angle=(cd/10000)*360;const db=$('dashButton'),dh=$('dashHud');if(db){db.classList.toggle('cooldown',cd>0);db.style.setProperty('--cooldown-angle',angle+'deg');$('dashButtonTime').textContent=cd>0?(cd/1000).toFixed(1)+'s':'대쉬'}if(dh){dh.style.setProperty('--cooldown-angle',angle+'deg');$('dashHudTime').textContent=cd>0?(cd/1000).toFixed(1)+'s':'READY'}if(players.some(p=>p.finished)||elapsed>240000)finishRace()
+ let me=players[0];let halfW=W/(2*camera.zoom),halfH=H/(2*camera.zoom);let targetX=Math.max(halfW,Math.min(s.width-halfW,me.x)),targetY=Math.max(halfH,Math.min(s.height-halfH,me.y));camera.x+=(targetX-camera.x)*(1-Math.exp(-dt/850));camera.y+=(targetY-camera.y)*(1-Math.exp(-dt/850));camera.zoom+=(mobileCamera()-camera.zoom)*(1-Math.exp(-dt/850));$('progressFill').style.width=(me.progress*100)+'%';$('distanceHud').textContent='이동 거리 '+Math.max(0,Math.round(me.pathPos))+' m';$('distanceHud').style.display=distanceVisible?'block':'none';$('placeText').textContent='순위 '+(1+players.filter(p=>p.progress>me.progress).length)+'/'+players.length;$('markers').innerHTML=players.map(p=>'<i class="marker" style="left:'+p.progress*100+'%;background:'+p.color+'"></i>').join('');const cd=players[0]?.dashCooldown||0,angle=(cd/10000)*360;const db=$('dashButton'),dh=$('dashHud');if(db){db.classList.toggle('cooldown',cd>0);db.style.setProperty('--cooldown-angle',angle+'deg');$('dashButtonTime').textContent=cd>0?(cd/1000).toFixed(1)+'s':'대쉬'}if(dh){dh.style.setProperty('--cooldown-angle',angle+'deg');$('dashHudTime').textContent=cd>0?(cd/1000).toFixed(1)+'s':'READY'}if(players.some(p=>p.finished)||elapsed>240000)finishRace()
 }
 const terrainTexture=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#536b48';g.fillRect(0,0,256,256);let seed=92741;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};for(let i=0;i<5200;i++){const x=rnd()*256,y=rnd()*256,r=.35+rnd()*2.2;g.fillStyle=rnd()>.5?'rgba(190,190,145,.10)':'rgba(15,28,17,.13)';g.beginPath();g.ellipse(x,y,r*1.8,r,rnd()*Math.PI,0,Math.PI*2);g.fill()}for(let i=0;i<70;i++){const x=rnd()*256,y=rnd()*256;g.fillStyle='rgba(22,49,26,.22)';g.beginPath();g.arc(x,y,2+rnd()*5,0,Math.PI*2);g.fill()}return c})();
 const asphaltTexture=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#343a3c';g.fillRect(0,0,256,256);let seed=4817;const rnd=()=>{seed=(seed*1103515245+12345)>>>0;return seed/4294967296};for(let i=0;i<9000;i++){const x=rnd()*256,y=rnd()*256,r=.3+rnd()*1.3;g.fillStyle=rnd()>.5?'rgba(220,225,220,.12)':'rgba(0,0,0,.22)';g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}for(let i=0;i<45;i++){g.strokeStyle='rgba(15,18,19,.18)';g.lineWidth=.5+rnd();g.beginPath();let x=rnd()*256,y=rnd()*256;g.moveTo(x,y);g.lineTo(x+(rnd()-.5)*28,y+(rnd()-.5)*18);g.stroke()}return c})();
@@ -328,49 +328,65 @@ function drawMiniMap(s){
  ctx.fillStyle='#fff0c5';ctx.font='bold 9px system-ui';ctx.textAlign='left';ctx.fillText('MAP',x+7,y+11);ctx.restore();
 }
 function drawRacer(p){
- ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.dir+Math.PI/2);ctx.scale(1.08,1.08);
- // Ground shadow and soft contact shadow
- ctx.fillStyle='rgba(0,0,0,.42)';ctx.beginPath();ctx.ellipse(2,5,19,29,0,0,Math.PI*2);ctx.fill();
- ctx.save();ctx.shadowColor='#000';ctx.shadowBlur=11;ctx.shadowOffsetY=5;
- // Four slick tyres
- for(const x of [-12,12])for(const y of [-14,13]){
-  const tire=ctx.createLinearGradient(x-4,y,x+4,y);tire.addColorStop(0,'#090d10');tire.addColorStop(.28,'#30363a');tire.addColorStop(.62,'#080b0d');tire.addColorStop(1,'#454b4e');
-  ctx.fillStyle=tire;ctx.beginPath();ctx.roundRect(x-4.2,y-7,8.4,14,3);ctx.fill();
-  ctx.strokeStyle='rgba(210,215,211,.22)';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(x-2,y-5);ctx.lineTo(x-2,y+5);ctx.moveTo(x+2,y-5);ctx.lineTo(x+2,y+5);ctx.stroke();
+ ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.dir+Math.PI/2);ctx.scale(1.22,1.22);
+ // Long, low Formula racing chassis with layered ambient shadow
+ ctx.fillStyle='rgba(0,0,0,.42)';ctx.beginPath();ctx.ellipse(2,7,20,31,0,0,Math.PI*2);ctx.fill();
+ ctx.save();ctx.shadowColor='#000';ctx.shadowBlur=13;ctx.shadowOffsetY=5;
+ // Exposed racing slicks, shoulder highlights and sidewall grooves
+ for(const x of [-13,13])for(const y of [-15,14]){
+  const tire=ctx.createLinearGradient(x-5,y,x+5,y);tire.addColorStop(0,'#050708');tire.addColorStop(.2,'#30383d');tire.addColorStop(.48,'#080b0d');tire.addColorStop(.8,'#1a2024');tire.addColorStop(1,'#596065');
+  ctx.fillStyle=tire;ctx.beginPath();ctx.roundRect(x-4.8,y-7.5,9.6,15,3.2);ctx.fill();
+  ctx.strokeStyle='rgba(220,226,228,.24)';ctx.lineWidth=.65;for(let k=-2;k<=2;k++){ctx.beginPath();ctx.moveTo(x+k*1.4,y-5);ctx.lineTo(x+k*1.4,y+5);ctx.stroke()}
+  ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(x-3.5,y-5);ctx.lineTo(x-3.5,y+5);ctx.stroke();
  }
  ctx.restore();
- // Rear wing, end plates and diffuser
- const wing=ctx.createLinearGradient(0,18,0,25);wing.addColorStop(0,'#dce2e2');wing.addColorStop(.22,'#424b50');wing.addColorStop(1,'#11191e');
- ctx.fillStyle=wing;ctx.beginPath();ctx.roundRect(-17,18,34,5,2);ctx.fill();
- ctx.fillStyle=p.color;ctx.fillRect(-17,16,3,9);ctx.fillRect(14,16,3,9);
- ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(-13,19,26,1);
- // Main chassis and sculpted side pods
- const body=ctx.createLinearGradient(-15,0,15,0);body.addColorStop(0,'#20282d');body.addColorStop(.16,p.color);body.addColorStop(.48,'#ffffff');body.addColorStop(.7,p.color);body.addColorStop(1,'#182127');
- ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-6,20);ctx.quadraticCurveTo(-10,14,-11,7);ctx.lineTo(-13,-1);ctx.quadraticCurveTo(-14,-8,-9,-13);ctx.lineTo(-6,-20);ctx.quadraticCurveTo(0,-25,6,-20);ctx.lineTo(9,-13);ctx.quadraticCurveTo(14,-8,13,-1);ctx.lineTo(11,7);ctx.quadraticCurveTo(10,14,6,20);ctx.quadraticCurveTo(0,23,-6,20);ctx.closePath();ctx.fill();
- // Carbon-fibre floor and sidepod highlights
- ctx.fillStyle='rgba(8,14,18,.72)';ctx.beginPath();ctx.moveTo(-11,7);ctx.lineTo(-15,11);ctx.lineTo(-12,17);ctx.lineTo(-7,15);ctx.lineTo(-6,8);ctx.closePath();ctx.fill();
- ctx.beginPath();ctx.moveTo(11,7);ctx.lineTo(15,11);ctx.lineTo(12,17);ctx.lineTo(7,15);ctx.lineTo(6,8);ctx.closePath();ctx.fill();
- const nose=ctx.createLinearGradient(-5,-23,5,-2);nose.addColorStop(0,'#fff');nose.addColorStop(.22,p.color);nose.addColorStop(.7,p.color);nose.addColorStop(1,'#222b30');
- ctx.fillStyle=nose;ctx.beginPath();ctx.moveTo(-5,-17);ctx.quadraticCurveTo(-4,-25,0,-27);ctx.quadraticCurveTo(4,-25,5,-17);ctx.lineTo(3,-2);ctx.quadraticCurveTo(0,2,-3,-2);ctx.closePath();ctx.fill();
- // Front wing and endplates
- ctx.fillStyle='#171e23';ctx.beginPath();ctx.moveTo(-18,-21);ctx.quadraticCurveTo(0,-24,18,-21);ctx.lineTo(17,-18);ctx.quadraticCurveTo(0,-20,-17,-18);ctx.closePath();ctx.fill();
- ctx.fillStyle=p.color;ctx.fillRect(-18,-23,4,7);ctx.fillRect(14,-23,4,7);
- ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-13,-21);ctx.quadraticCurveTo(0,-23,13,-21);ctx.stroke();
- // Cockpit tub and reflective visor
- ctx.fillStyle='#11191f';ctx.beginPath();ctx.ellipse(0,-7,6.4,9.2,0,0,Math.PI*2);ctx.fill();
- const glass=ctx.createLinearGradient(-5,-15,5,1);glass.addColorStop(0,'#bce7f2');glass.addColorStop(.35,'#345d70');glass.addColorStop(.72,'#101f2c');glass.addColorStop(1,'#070d13');
- ctx.fillStyle=glass;ctx.beginPath();ctx.ellipse(0,-8,4.8,7.3,0,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1.1;ctx.beginPath();ctx.arc(-1,-10,3.6,3.6,5.2);ctx.stroke();
- // Halo safety bar
- ctx.strokeStyle='#c4c9c8';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(0,-3);ctx.moveTo(-5,-10);ctx.quadraticCurveTo(0,-15,5,-10);ctx.stroke();
- // Aerodynamic louvers, vents and racing number
- ctx.strokeStyle='rgba(20,27,31,.75)';ctx.lineWidth=1;for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(-8+k*1.5,4+k*2);ctx.lineTo(8-k*1.5,4+k*2);ctx.stroke()}
- ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='bold 5px system-ui';ctx.textAlign='center';ctx.fillText(String(p.id+1),0,13);
- // Mirrors and metallic details
- ctx.fillStyle='#d9e0df';ctx.beginPath();ctx.ellipse(-8,-12,2.3,1.4,-.3,0,Math.PI*2);ctx.ellipse(8,-12,2.3,1.4,.3,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(-2,-19,1,8);ctx.fillRect(-10,2,2,5);ctx.fillRect(8,2,2,5);
+ // Rear diffuser and multi-plane rear wing
+ ctx.fillStyle='#080d11';ctx.beginPath();ctx.moveTo(-8,18);ctx.lineTo(-11,25);ctx.lineTo(11,25);ctx.lineTo(8,18);ctx.closePath();ctx.fill();
+ const rear=ctx.createLinearGradient(0,19,0,26);rear.addColorStop(0,'#e7ecec');rear.addColorStop(.2,'#606b70');rear.addColorStop(.58,'#1a242a');rear.addColorStop(1,'#05090c');
+ ctx.fillStyle=rear;ctx.beginPath();ctx.moveTo(-19,20);ctx.quadraticCurveTo(0,17,19,20);ctx.lineTo(18,24);ctx.quadraticCurveTo(0,22,-18,24);ctx.closePath();ctx.fill();
+ ctx.fillStyle=p.color;ctx.fillRect(-19,18,3,8);ctx.fillRect(16,18,3,8);
+ ctx.fillStyle='rgba(255,255,255,.72)';ctx.fillRect(-14,20,28,1);
+ // Floor, sidepods and sculpted monocoque
+ ctx.fillStyle='#10171c';ctx.beginPath();ctx.moveTo(-9,18);ctx.lineTo(-14,10);ctx.lineTo(-14,-3);ctx.lineTo(-10,-14);ctx.lineTo(-6,-21);ctx.lineTo(6,-21);ctx.lineTo(10,-14);ctx.lineTo(14,-3);ctx.lineTo(14,10);ctx.lineTo(9,18);ctx.closePath();ctx.fill();
+ const body=ctx.createLinearGradient(-15,0,15,0);body.addColorStop(0,'#11191e');body.addColorStop(.12,p.color);body.addColorStop(.28,'#f4f5f2');body.addColorStop(.43,p.color);body.addColorStop(.57,'#ffffff');body.addColorStop(.76,p.color);body.addColorStop(.94,'#273139');body.addColorStop(1,'#080d12');
+ ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-5,22);ctx.bezierCurveTo(-10,18,-12,10,-11,3);ctx.lineTo(-13,-5);ctx.quadraticCurveTo(-12,-13,-7,-17);ctx.lineTo(-4,-23);ctx.quadraticCurveTo(0,-27,4,-23);ctx.lineTo(7,-17);ctx.quadraticCurveTo(12,-13,13,-5);ctx.lineTo(11,3);ctx.bezierCurveTo(12,10,10,18,5,22);ctx.quadraticCurveTo(0,25,-5,22);ctx.closePath();ctx.fill();
+ // Raised sculpted sidepod shoulders and cooling outlets
+ for(const side of [-1,1]){
+  ctx.fillStyle='rgba(4,10,14,.72)';ctx.beginPath();ctx.moveTo(side*8,-1);ctx.quadraticCurveTo(side*15,1,side*12,11);ctx.lineTo(side*7,15);ctx.lineTo(side*6,6);ctx.closePath();ctx.fill();
+  const pod=ctx.createLinearGradient(side*7,0,side*14,0);pod.addColorStop(0,'rgba(255,255,255,.45)');pod.addColorStop(.35,p.color);pod.addColorStop(1,'#10171d');
+  ctx.fillStyle=pod;ctx.beginPath();ctx.moveTo(side*8,-1);ctx.quadraticCurveTo(side*15,-2,side*14,7);ctx.lineTo(side*11,14);ctx.lineTo(side*7,12);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(235,242,242,.55)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(side*9,5);ctx.lineTo(side*12,8);ctx.stroke();
+ }
+ // Front nose cone with a hard specular ridge
+ const nose=ctx.createLinearGradient(-6,-26,6,-2);nose.addColorStop(0,'#f7faf8');nose.addColorStop(.18,p.color);nose.addColorStop(.52,'#ffffff');nose.addColorStop(.76,p.color);nose.addColorStop(1,'#202b32');
+ ctx.fillStyle=nose;ctx.beginPath();ctx.moveTo(-6,-17);ctx.quadraticCurveTo(-5,-24,0,-29);ctx.quadraticCurveTo(5,-24,6,-17);ctx.lineTo(3,-1);ctx.quadraticCurveTo(0,3,-3,-1);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,-26);ctx.lineTo(0,-4);ctx.stroke();
+ // Front wing: main plane, flap, endplates and carbon struts
+ ctx.fillStyle='#0b1116';ctx.beginPath();ctx.moveTo(-20,-22);ctx.quadraticCurveTo(0,-26,20,-22);ctx.lineTo(19,-19);ctx.quadraticCurveTo(0,-22,-19,-19);ctx.closePath();ctx.fill();
+ ctx.fillStyle=p.color;ctx.beginPath();ctx.moveTo(-19,-24);ctx.quadraticCurveTo(0,-27,19,-24);ctx.lineTo(18,-22);ctx.quadraticCurveTo(0,-24,-18,-22);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#151e24';ctx.fillRect(-20,-25,3,9);ctx.fillRect(17,-25,3,9);
+ ctx.strokeStyle='rgba(245,249,248,.78)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(-16,-21);ctx.quadraticCurveTo(0,-24,16,-21);ctx.stroke();
+ // Cockpit opening, deep carbon tub, driver helmet and reflective visor
+ ctx.fillStyle='#05090d';ctx.beginPath();ctx.ellipse(0,-8,7.2,10.5,0,0,Math.PI*2);ctx.fill();
+ const cockpit=ctx.createLinearGradient(-6,-17,6,2);cockpit.addColorStop(0,'#9ed7e8');cockpit.addColorStop(.18,'#315d70');cockpit.addColorStop(.5,'#0b1d29');cockpit.addColorStop(.82,'#050a10');cockpit.addColorStop(1,'#54646b');
+ ctx.fillStyle=cockpit;ctx.beginPath();ctx.ellipse(0,-8,5.5,8.7,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.68)';ctx.beginPath();ctx.ellipse(-2,-12,1.2,3.2,-.35,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(0,-9,3.1,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#151d23';ctx.beginPath();ctx.ellipse(0,-9,3.3,2.2,0,0,Math.PI*2);ctx.fill();
+ // Titanium halo and mounting struts
+ ctx.strokeStyle='#dce3e2';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(0,-3);ctx.moveTo(-6,-10);ctx.quadraticCurveTo(0,-17,6,-10);ctx.stroke();
+ ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=.55;ctx.beginPath();ctx.moveTo(-5,-10);ctx.quadraticCurveTo(0,-15,5,-10);ctx.stroke();
+ // Brake ducts, louvers, panel seams and sponsor/race-number markings
+ ctx.strokeStyle='rgba(5,12,16,.82)';ctx.lineWidth=.8;for(let k=0;k<4;k++){ctx.beginPath();ctx.moveTo(-9,2+k*2.1);ctx.lineTo(-6,1+k*2.1);ctx.moveTo(9,2+k*2.1);ctx.lineTo(6,1+k*2.1);ctx.stroke()}
+ ctx.fillStyle='rgba(255,255,255,.92)';ctx.font='900 5.5px system-ui';ctx.textAlign='center';ctx.fillText(String(p.id+1),0,15);
+ ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(-2,4,4,1);ctx.fillRect(-2,17,4,1);
+ // Mirrors, suspension arms, metallic fasteners and tiny LED rain light
+ ctx.strokeStyle='#9da8aa';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-8,-12);ctx.lineTo(-12,-14);ctx.moveTo(8,-12);ctx.lineTo(12,-14);ctx.moveTo(-12,-14);ctx.lineTo(-14,-13);ctx.moveTo(12,-14);ctx.lineTo(14,-13);ctx.stroke();
+ ctx.fillStyle='#dce4e4';ctx.beginPath();ctx.ellipse(-13,-14,2,1.3,-.3,0,Math.PI*2);ctx.ellipse(13,-14,2,1.3,.3,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#ff4d3d';ctx.beginPath();ctx.arc(0,23,1.5,0,Math.PI*2);ctx.fill();
  ctx.restore();
- ctx.save();ctx.font='700 10px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.strokeText(p.name,p.x,p.y-31);ctx.fillStyle='#fff';ctx.fillText(p.name,p.x,p.y-31);ctx.restore()
+ // Name tag follows car without rotating
+ ctx.save();ctx.font='700 10px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(p.name,p.x,p.y-38);ctx.fillStyle='#fff';ctx.fillText(p.name,p.x,p.y-38);ctx.restore();
 }
 function drawBackdrop(){const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#24372d');g.addColorStop(.48,'#52684b');g.addColorStop(1,'#182b24');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.globalAlpha=.8;ctx.fillStyle=ctx.createPattern(terrainTexture,'repeat');ctx.fillRect(0,0,W,H);ctx.restore();const glow=ctx.createRadialGradient(W*.52,H*.34,10,W*.52,H*.34,Math.max(W,H)*.8);glow.addColorStop(0,'rgba(255,229,170,.17)');glow.addColorStop(1,'rgba(0,0,0,.58)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H)}
 function loop(now){let dt=Math.min(40,now-(last||now));last=now;update(dt,now);draw(now);if(mode==='countdown'||mode==='race')requestAnimationFrame(loop)}
