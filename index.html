@@ -27,7 +27,7 @@ button,select{font:inherit}button{border:3px solid #6a5038;border-radius:9px;bac
 
 
 #overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#102127bb,#102127e8);padding:18px;overflow:auto}
-.panel{width:min(560px,96vw);max-height:94dvh;overflow:auto;background:#294044;border:4px solid #c49b5a;border-radius:16px;padding:clamp(18px,4vw,30px);box-shadow:0 9px 0 #101b1e,0 20px 60px #0008;text-align:center}
+.panel{width:min(560px,96vw);max-height:94dvh;overflow:auto;overscroll-behavior:contain;scroll-behavior:auto;background:#294044;border:4px solid #c49b5a;border-radius:16px;padding:clamp(18px,4vw,30px);box-shadow:0 9px 0 #101b1e,0 20px 60px #0008;text-align:center}
 .logo{font-size:clamp(36px,9vw,64px);line-height:1;color:#f5ce75;text-shadow:4px 4px #68452f;letter-spacing:2px;margin:4px 0 8px}
 .sub{color:#c4d0bd;margin:8px 0 22px;font-size:14px}
 .row{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0}
@@ -112,7 +112,7 @@ const themes=[
 const tierNames=['EASY','NORMAL','HARD','HELL'],tierOffset=()=>tierNames.indexOf(difficulty)*30;
 function rng(seed){let n=seed>>>0;return ()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296}}
 function makeMaze(seed,tier,number,theme){
- const rand=rng(seed),N=9+Math.floor((number-1)*.28)+tier*2;
+ const rand=rng(seed),N=7+Math.floor((number-1)*.22)+tier;
  let startSide=Math.floor(rand()*4),goalSide=(startSide+1+Math.floor(rand()*3))%4;
  function edge(side){let v=2+Math.floor(rand()*(N-4));return side===0?[v,0]:side===1?[N-1,v]:side===2?[v,N-1]:[0,v]}
  const st=edge(startSide),goal=edge(goalSide),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -158,7 +158,7 @@ function pointAt(s,d){const a=s.path;if(d<=0)return {x:a[0].x,y:a[0].y,tx:a[1].x
 function projectPath(s,x,y){let best={dist:1e9,d:0,x:0,y:0};for(let i=1;i<s.path.length;i++){let a=s.path[i-1],b=s.path[i],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/l2)),px=a.x+dx*t,py=a.y+dy*t,dist=Math.hypot(x-px,y-py);if(dist<best.dist)best={dist,d:a.d+Math.sqrt(l2)*t,x:px,y:py,tx:dx,ty:dy}}return best}
 function showLobby(){mode='lobby';hud.style.display='none';overlay.style.display='grid';panel.innerHTML='<div class="logo">PIXEL RUSH</div><div class="sub">복잡한 미로 코스를 돌파하고 결승선까지 달려라!</div><button id="single" style="width:80%;font-size:20px">싱글 플레이</button><p class="hint" style="margin-top:22px">PC: WASD / 방향키 이동 · 레이서와 접촉 시 서로 밀림<br>모바일: 왼쪽 조이스틱으로 이동</p>';$('single').onclick=()=>{initAudio();sfx('menu');showDifficulty()}}
 function showDifficulty(){panel.innerHTML='<h2>난이도 선택</h2><p class="sub">각 난이도마다 서로 다른 30개 미로 코스!</p><div class="row">'+tierNames.map(x=>'<button class="choice '+(difficulty===x?'active':'')+'" data-d="'+x+'">'+x+'</button>').join('')+'</div><p class="hint">뒤로 갈수록 길이 복잡해지고, 장애물과 움직이는 함정이 늘어나.</p><div class="row"><button class="secondary" id="back">뒤로</button><button id="next">스테이지 선택</button></div>';panel.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{difficulty=b.dataset.d;stageIndex=tierOffset();showDifficulty()});$('back').onclick=showLobby;$('next').onclick=showStages}
-function showStages(){let off=tierOffset();if(stageIndex<off||stageIndex>=off+30)stageIndex=off;let list=stages.slice(off,off+30);panel.innerHTML='<h2>'+difficulty+' · STAGE 01–30</h2><p class="hint">각 스테이지는 서로 다른 미로 경로와 함정 배치를 사용해.</p><div class="row" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:38vh;overflow:auto">'+list.map((s,i)=>'<button class="choice '+(stageIndex===off+i?'active':'')+'" data-s="'+(off+i)+'">STAGE '+String(i+1).padStart(2,'0')+'<br><small>'+s.name+'</small></button>').join('')+'</div><h2>참가 인원</h2><div class="row"><button class="secondary" id="minus">－</button><span id="raceCount">'+racerCount+'명</span><button class="secondary" id="plus">＋</button></div><div class="row"><button class="secondary" id="back">뒤로</button><button id="start">경기 시작</button></div><p class="hint">플레이어 1명 + AI '+(racerCount-1)+'명</p>';panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stageIndex=+b.dataset.s;showStages()});$('minus').onclick=()=>{racerCount=Math.max(4,racerCount-1);showStages()};$('plus').onclick=()=>{racerCount=Math.min(8,racerCount+1);showStages()};$('back').onclick=showDifficulty;$('start').onclick=startGame}
+function showStages(){const panelScroll=panel.scrollTop,gridScroll=panel.querySelector('.stageGrid')?.scrollTop||0;let off=tierOffset();if(stageIndex<off||stageIndex>=off+30)stageIndex=off;let list=stages.slice(off,off+30);panel.innerHTML='<h2>'+difficulty+' · STAGE 01–30</h2><p class="hint">각 스테이지는 서로 다른 미로 경로와 함정 배치를 사용해.</p><div class="row stageGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:38vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain">'+list.map((s,i)=>'<button class="choice '+(stageIndex===off+i?'active':'')+'" data-s="'+(off+i)+'">STAGE '+String(i+1).padStart(2,'0')+'<br><small>'+s.name+'</small></button>').join('')+'</div><h2>참가 인원</h2><div class="row"><button class="secondary" id="minus">－</button><span id="raceCount">'+racerCount+'명</span><button class="secondary" id="plus">＋</button></div><div class="row"><button class="secondary" id="back">뒤로</button><button id="start">경기 시작</button></div><p class="hint">플레이어 1명 + AI '+(racerCount-1)+'명</p>';panel.scrollTop=panelScroll;const stageGrid=panel.querySelector('.stageGrid');if(stageGrid)stageGrid.scrollTop=gridScroll;panel.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stageIndex=+b.dataset.s;showStages()});$('minus').onclick=()=>{racerCount=Math.max(2,racerCount-1);showStages()};$('plus').onclick=()=>{racerCount=Math.min(8,racerCount+1);showStages()};$('back').onclick=showDifficulty;$('start').onclick=startGame}
 const colors=['#e66b5d','#62b7df','#e8c65f','#b38add','#75c58b','#ed9c50','#e58bb1','#c5d4d8'],names=['나','콩이','모모','두부','밤이','초코','보리','루루'];
 showLobby();
 function spawnPoint(s,id){const d=60,q=pointAt(s,d),len=Math.hypot(q.tx,q.ty)||1,nx=-q.ty/len,ny=q.tx/len,tx=q.tx/len,ty=q.ty/len,col=id%4,row=Math.floor(id/4),lane=(col-1.5)*34,back=row===0?-46:46;return{x:q.x+nx*lane+tx*back,y:q.y+ny*lane+ty*back,d,lane}}
@@ -327,7 +327,51 @@ function drawMiniMap(s){
  players.forEach(p=>{ctx.fillStyle=p.color;ctx.strokeStyle='#17231e';ctx.lineWidth=1;ctx.beginPath();ctx.arc(ox+p.x*scale,oy+p.y*scale,p.id===0?4:2.7,0,Math.PI*2);ctx.fill();ctx.stroke()});
  ctx.fillStyle='#fff0c5';ctx.font='bold 9px system-ui';ctx.textAlign='left';ctx.fillText('MAP',x+7,y+11);ctx.restore();
 }
-function drawRacer(p){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.dir+Math.PI/2);ctx.scale(1.12,1.12);ctx.fillStyle='rgba(0,0,0,.38)';ctx.beginPath();ctx.ellipse(1,13,15,8,0,0,Math.PI*2);ctx.fill();ctx.save();ctx.shadowColor='#000';ctx.shadowBlur=8;ctx.shadowOffsetY=4;const shoe=ctx.createLinearGradient(-7,13,7,22);shoe.addColorStop(0,'#30343a');shoe.addColorStop(.5,'#111820');shoe.addColorStop(1,'#555a60');ctx.fillStyle=shoe;ctx.beginPath();ctx.roundRect(-9,12,8,13,3);ctx.roundRect(2,12,8,13,3);ctx.fill();ctx.restore();const skin=ctx.createLinearGradient(-10,-5,10,6);skin.addColorStop(0,'#f0c7a0');skin.addColorStop(.45,'#c88f68');skin.addColorStop(1,'#754b3c');ctx.strokeStyle=skin;ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-8,-2);ctx.lineTo(-12,7);ctx.moveTo(8,-2);ctx.lineTo(12,7);ctx.stroke();const clothes=ctx.createLinearGradient(-10,-7,10,10);clothes.addColorStop(0,p.color);clothes.addColorStop(.45,'#f0f0e8');clothes.addColorStop(1,p.color);ctx.fillStyle=clothes;ctx.beginPath();ctx.moveTo(-7,-8);ctx.quadraticCurveTo(0,-12,7,-8);ctx.lineTo(9,9);ctx.quadraticCurveTo(0,14,-9,9);ctx.closePath();ctx.fill();ctx.strokeStyle='#28313a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-4,8);ctx.lineTo(-5,16);ctx.moveTo(4,8);ctx.lineTo(5,16);ctx.stroke();ctx.fillStyle=skin;ctx.beginPath();ctx.ellipse(0,-13,6.5,7.5,0,0,Math.PI*2);ctx.fill();const hair=ctx.createLinearGradient(0,-22,0,-12);hair.addColorStop(0,'#211d1b');hair.addColorStop(1,'#60412f');ctx.fillStyle=hair;ctx.beginPath();ctx.arc(0,-16,6.7,Math.PI,Math.PI*2);ctx.lineTo(6,-13);ctx.quadraticCurveTo(0,-17,-6,-12);ctx.closePath();ctx.fill();ctx.fillStyle='#24201e';ctx.beginPath();ctx.arc(-2,-13,1,0,Math.PI*2);ctx.arc(2,-13,1,0,Math.PI*2);ctx.fill();ctx.restore();ctx.save();ctx.font='700 10px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.7)';ctx.strokeText(p.name,p.x,p.y-26);ctx.fillStyle='#fff';ctx.fillText(p.name,p.x,p.y-26);ctx.restore()}
+function drawRacer(p){
+ ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.dir+Math.PI/2);ctx.scale(1.08,1.08);
+ // Ground shadow and soft contact shadow
+ ctx.fillStyle='rgba(0,0,0,.42)';ctx.beginPath();ctx.ellipse(2,5,19,29,0,0,Math.PI*2);ctx.fill();
+ ctx.save();ctx.shadowColor='#000';ctx.shadowBlur=11;ctx.shadowOffsetY=5;
+ // Four slick tyres
+ for(const x of [-12,12])for(const y of [-14,13]){
+  const tire=ctx.createLinearGradient(x-4,y,x+4,y);tire.addColorStop(0,'#090d10');tire.addColorStop(.28,'#30363a');tire.addColorStop(.62,'#080b0d');tire.addColorStop(1,'#454b4e');
+  ctx.fillStyle=tire;ctx.beginPath();ctx.roundRect(x-4.2,y-7,8.4,14,3);ctx.fill();
+  ctx.strokeStyle='rgba(210,215,211,.22)';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(x-2,y-5);ctx.lineTo(x-2,y+5);ctx.moveTo(x+2,y-5);ctx.lineTo(x+2,y+5);ctx.stroke();
+ }
+ ctx.restore();
+ // Rear wing, end plates and diffuser
+ const wing=ctx.createLinearGradient(0,18,0,25);wing.addColorStop(0,'#dce2e2');wing.addColorStop(.22,'#424b50');wing.addColorStop(1,'#11191e');
+ ctx.fillStyle=wing;ctx.beginPath();ctx.roundRect(-17,18,34,5,2);ctx.fill();
+ ctx.fillStyle=p.color;ctx.fillRect(-17,16,3,9);ctx.fillRect(14,16,3,9);
+ ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(-13,19,26,1);
+ // Main chassis and sculpted side pods
+ const body=ctx.createLinearGradient(-15,0,15,0);body.addColorStop(0,'#20282d');body.addColorStop(.16,p.color);body.addColorStop(.48,'#ffffff');body.addColorStop(.7,p.color);body.addColorStop(1,'#182127');
+ ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-6,20);ctx.quadraticCurveTo(-10,14,-11,7);ctx.lineTo(-13,-1);ctx.quadraticCurveTo(-14,-8,-9,-13);ctx.lineTo(-6,-20);ctx.quadraticCurveTo(0,-25,6,-20);ctx.lineTo(9,-13);ctx.quadraticCurveTo(14,-8,13,-1);ctx.lineTo(11,7);ctx.quadraticCurveTo(10,14,6,20);ctx.quadraticCurveTo(0,23,-6,20);ctx.closePath();ctx.fill();
+ // Carbon-fibre floor and sidepod highlights
+ ctx.fillStyle='rgba(8,14,18,.72)';ctx.beginPath();ctx.moveTo(-11,7);ctx.lineTo(-15,11);ctx.lineTo(-12,17);ctx.lineTo(-7,15);ctx.lineTo(-6,8);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(11,7);ctx.lineTo(15,11);ctx.lineTo(12,17);ctx.lineTo(7,15);ctx.lineTo(6,8);ctx.closePath();ctx.fill();
+ const nose=ctx.createLinearGradient(-5,-23,5,-2);nose.addColorStop(0,'#fff');nose.addColorStop(.22,p.color);nose.addColorStop(.7,p.color);nose.addColorStop(1,'#222b30');
+ ctx.fillStyle=nose;ctx.beginPath();ctx.moveTo(-5,-17);ctx.quadraticCurveTo(-4,-25,0,-27);ctx.quadraticCurveTo(4,-25,5,-17);ctx.lineTo(3,-2);ctx.quadraticCurveTo(0,2,-3,-2);ctx.closePath();ctx.fill();
+ // Front wing and endplates
+ ctx.fillStyle='#171e23';ctx.beginPath();ctx.moveTo(-18,-21);ctx.quadraticCurveTo(0,-24,18,-21);ctx.lineTo(17,-18);ctx.quadraticCurveTo(0,-20,-17,-18);ctx.closePath();ctx.fill();
+ ctx.fillStyle=p.color;ctx.fillRect(-18,-23,4,7);ctx.fillRect(14,-23,4,7);
+ ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-13,-21);ctx.quadraticCurveTo(0,-23,13,-21);ctx.stroke();
+ // Cockpit tub and reflective visor
+ ctx.fillStyle='#11191f';ctx.beginPath();ctx.ellipse(0,-7,6.4,9.2,0,0,Math.PI*2);ctx.fill();
+ const glass=ctx.createLinearGradient(-5,-15,5,1);glass.addColorStop(0,'#bce7f2');glass.addColorStop(.35,'#345d70');glass.addColorStop(.72,'#101f2c');glass.addColorStop(1,'#070d13');
+ ctx.fillStyle=glass;ctx.beginPath();ctx.ellipse(0,-8,4.8,7.3,0,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1.1;ctx.beginPath();ctx.arc(-1,-10,3.6,3.6,5.2);ctx.stroke();
+ // Halo safety bar
+ ctx.strokeStyle='#c4c9c8';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(0,-3);ctx.moveTo(-5,-10);ctx.quadraticCurveTo(0,-15,5,-10);ctx.stroke();
+ // Aerodynamic louvers, vents and racing number
+ ctx.strokeStyle='rgba(20,27,31,.75)';ctx.lineWidth=1;for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(-8+k*1.5,4+k*2);ctx.lineTo(8-k*1.5,4+k*2);ctx.stroke()}
+ ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='bold 5px system-ui';ctx.textAlign='center';ctx.fillText(String(p.id+1),0,13);
+ // Mirrors and metallic details
+ ctx.fillStyle='#d9e0df';ctx.beginPath();ctx.ellipse(-8,-12,2.3,1.4,-.3,0,Math.PI*2);ctx.ellipse(8,-12,2.3,1.4,.3,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(-2,-19,1,8);ctx.fillRect(-10,2,2,5);ctx.fillRect(8,2,2,5);
+ ctx.restore();
+ ctx.save();ctx.font='700 10px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.strokeText(p.name,p.x,p.y-31);ctx.fillStyle='#fff';ctx.fillText(p.name,p.x,p.y-31);ctx.restore()
+}
 function drawBackdrop(){const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#24372d');g.addColorStop(.48,'#52684b');g.addColorStop(1,'#182b24');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.globalAlpha=.8;ctx.fillStyle=ctx.createPattern(terrainTexture,'repeat');ctx.fillRect(0,0,W,H);ctx.restore();const glow=ctx.createRadialGradient(W*.52,H*.34,10,W*.52,H*.34,Math.max(W,H)*.8);glow.addColorStop(0,'rgba(255,229,170,.17)');glow.addColorStop(1,'rgba(0,0,0,.58)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H)}
 function loop(now){let dt=Math.min(40,now-(last||now));last=now;update(dt,now);draw(now);if(mode==='countdown'||mode==='race')requestAnimationFrame(loop)}
 function activateDash(p=players[0]){if(mode!=='race'||!p||p.finished||(p.dashCooldown||0)>0)return;initAudio();sfx('dash');p.dashCooldown=10000;p.dashTime=520;let dir=Math.hypot(p.vx,p.vy)>35?Math.atan2(p.vy,p.vx):p.dir;p.vx+=Math.cos(dir)*360;p.vy+=Math.sin(dir)*360}addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat){if(mode==='race'||mode==='countdown')pauseGame();else if(mode==='paused')resumeGame();e.preventDefault();return}if(e.key==='Shift'&&!e.repeat){activateDash();e.preventDefault()}keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);addEventListener('blur',()=>keys={});
