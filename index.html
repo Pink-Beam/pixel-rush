@@ -155,17 +155,17 @@ function makeMaze(seed,tier,number,theme){
   narrowSections.push({start:Math.max(0,p.d-38),end:Math.min(length,p.d+38),width:[82,70,58,46][tier]});
  }
  const stage={name:theme[0],bg:theme[1],road:theme[2],theme:theme[3],path:points,length,width:mapSize,height:mapSize,obstacles:[],walls,decorations,checkpoints,tier,number,seed,gridSize:N,spacing,margin,narrowSections};
- const hazardTypes=['static','moving','electric','laser','missile','pop','spinner','pendulum','crusher','spikes','conveyor','wind','mine','falling','gate','fire','saw'];
+ const hazardTypes=['static','moving','electric','laser','missile','pop','spinner','pendulum','crusher','spikes','conveyor','wind','mine','falling','gate','fire','saw','rolling','rotor','shockwave'];
  const unlockedByTier=[
   ['static','moving','spikes'],
-  ['static','moving','spikes','electric','laser','pop','conveyor','wind'],
-  ['static','moving','spikes','electric','laser','pop','conveyor','wind','spinner','pendulum','crusher','mine','falling'],
+  ['static','moving','spikes','electric','laser','pop','conveyor','wind','rolling','shockwave'],
+  ['static','moving','spikes','electric','laser','pop','conveyor','wind','spinner','pendulum','crusher','mine','falling','rolling','rotor','shockwave'],
   hazardTypes
  ];
  const availableHazards=hazardTypes.filter(type=>unlockedByTier[tier].includes(type));
  const weights=availableHazards.map(type=>({static:3,moving:2,spikes:2,electric:2,laser:1.5,pop:2,conveyor:1.5,wind:1.5,spinner:2,pendulum:2,crusher:2,mine:1.5,falling:1.5,missile:2,gate:2,fire:2,saw:2}[type]||1));
  const totalWeight=weights.reduce((a,b)=>a+b,0);
- const obstacleCount=7+tier*8+Math.floor(number*1.15);
+ const obstacleCount=2*(7+tier*8+Math.floor(number*1.15));
  for(let i=0;i<obstacleCount;i++){
   let d=length*(.055+(i+.5)/obstacleCount*.89),pt=pointAt(stage,d),side=rand()<.5?-1:1,pick=rand()*totalWeight,type=availableHazards[0];
   for(let j=0;j<availableHazards.length;j++){pick-=weights[j];if(pick<=0){type=availableHazards[j];break}}
@@ -199,13 +199,13 @@ function updateObstacles(s,now){
   const p=pointAt(s,o.d),len=Math.hypot(p.tx,p.ty)||1,nx=-p.ty/len,ny=p.tx/len,phase=(now/o.period+o.phase)%(Math.PI*2);
   const cx=p.x+nx*o.offset,cy=p.y+ny*o.offset,angle=now/o.period*Math.PI*2+o.phase;
   o.warning=false;o.active=true;o.x=cx;o.y=cy;o.x2=cx;o.y2=cy;o.impactX=cx;o.impactY=cy;o.aiBlock=false;
-  if(o.type==='moving'||o.type==='saw'){let off=o.offset+Math.sin(angle)*66;o.x=p.x+nx*off;o.y=p.y+ny*off}
-  if(o.type==='electric'||o.type==='laser'||o.type==='gate'||o.type==='fire'){
-   const activePart=o.type==='electric'?.58:o.type==='laser'?.34:o.type==='gate'?.48:.3;
+  if(o.type==='moving'||o.type==='saw'||o.type==='rolling'){let off=o.offset+Math.sin(angle)*66;o.x=p.x+nx*off;o.y=p.y+ny*off}
+  if(o.type==='electric'||o.type==='laser'||o.type==='gate'||o.type==='fire'||o.type==='shockwave'){
+   const activePart=o.type==='electric'?.58:o.type==='laser'?.34:o.type==='gate'?.48:o.type==='shockwave'?.42:.3;
    o.active=phase<Math.PI*2*activePart;o.warning=phase>=Math.PI*2*activePart&&phase<Math.PI*2*(activePart+.18);
    o.x=p.x;o.y=p.y;o.x2=p.x+nx*76;o.y2=p.y+ny*76;o.aiBlock=o.active||o.warning;
   }
-  if(o.type==='spinner'){
+  if(o.type==='spinner'||o.type==='rotor'){
    o.x=p.x;o.y=p.y;o.x2=p.x+Math.cos(angle)*46;o.y2=p.y+Math.sin(angle)*46;o.aiBlock=true;
   }
   if(o.type==='pendulum'){
@@ -245,13 +245,13 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
   for(const o of s.obstacles){
    const ahead=o.d-p.pathPos;
    if(ahead<18||ahead>look+120)continue;
-   const moving=['moving','saw','spinner','pendulum','crusher','missile','falling','mine','pop','spikes'].includes(o.type);
+   const moving=['moving','saw','rolling','spinner','rotor','pendulum','crusher','missile','falling','mine','pop','spikes'].includes(o.type);
    if(!moving&&!o.active&&!o.warning)continue;
    const base=pointAt(s,o.d),len=Math.hypot(base.tx,base.ty)||1,nx=-base.ty/len,ny=base.tx/len;
    const ox=o.type==='missile'||o.type==='falling'||o.type==='mine'?o.impactX:o.x;
    const oy=o.type==='missile'||o.type==='falling'||o.type==='mine'?o.impactY:o.y;
    const side=(ox-base.x)*nx+(oy-base.y)*ny;
-   const width=['electric','laser','gate','fire','spinner','pendulum'].includes(o.type)?128:108;
+   const width=['electric','laser','gate','fire','shockwave','spinner','rotor','pendulum'].includes(o.type)?128:108;
    if(Math.abs(side)<width&&ahead<hazardAhead){nearestHazard=o;hazardAhead=ahead;hazardSide=side}
   }
   // 장애물 회피 방향을 잠시 고정해 좌우로 반복 선회하는 현상을 방지한다.
@@ -429,12 +429,12 @@ function draw(now){let s=stages[stageIndex]||stages[0];ctx.clearRect(0,0,W,H);if
   const beam=(color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x2,o.y2);ctx.stroke()};
   if(['electric','laser','gate','fire'].includes(o.type)){
    ctx.save();const col=o.type==='electric'?'#71f4e8':o.type==='laser'?'#ff365d':o.type==='gate'?'#e6bd55':'#ff8b35';ctx.globalAlpha=o.active?1:o.warning?.65:.16;ctx.shadowColor=col;ctx.shadowBlur=o.active?22:7;beam(col,o.type==='laser'?8:o.type==='fire'?13:6);
-   if(o.type==='electric'){for(let k=-3;k<=3;k++){let t=k/4;ctx.fillStyle='#e6ffff';ctx.fillRect(base.x+nx*76*t-3,base.y+ny*76*t-3,6,6)}}
+   if(o.type==='electric'||o.type==='shockwave'){for(let k=-3;k<=3;k++){let t=k/4;ctx.fillStyle='#e6ffff';ctx.fillRect(base.x+nx*76*t-3,base.y+ny*76*t-3,6,6)}}
    if(o.type==='gate'){ctx.fillStyle='#f8e5a5';for(let k=-2;k<=2;k++)ctx.fillRect(base.x+nx*76*k/2-4,base.y+ny*76*k/2-4,8,8)}
    if(o.type==='fire'&&o.active){ctx.fillStyle='#ffd56a';for(let k=-2;k<=2;k++){ctx.beginPath();ctx.arc(base.x+nx*55*k/2,base.y+ny*55*k/2,8+((o.phase+k*2)%5),0,Math.PI*2);ctx.fill()}}
    ctx.restore();return;
   }
-  if(o.type==='spinner'){
+  if(o.type==='spinner'||o.type==='rotor'){
    ctx.save();ctx.strokeStyle='#26353a';ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x2,o.y2);ctx.stroke();ctx.shadowColor='#64f6e9';ctx.shadowBlur=16;beam('#69f7e7',6);ctx.fillStyle='#e7ffff';ctx.beginPath();ctx.arc(o.x,o.y,11,0,Math.PI*2);ctx.fill();ctx.restore();return;
   }
   if(o.type==='pendulum'){
@@ -458,7 +458,7 @@ function draw(now){let s=stages[stageIndex]||stages[0];ctx.clearRect(0,0,W,H);if
   }
   if(!o.active)return;
   ctx.save();ctx.fillStyle='#17231e88';ctx.beginPath();ctx.arc(o.x+5,o.y+7,o.r,0,Math.PI*2);ctx.fill();
-  if(o.type==='moving'||o.type==='saw'){ctx.fillStyle=o.type==='saw'?'#c8d1d1':'#df6c4f';ctx.fillRect(o.x-o.r,o.y-o.r*.65,o.r*2,o.r*1.3);if(o.type==='saw'){ctx.strokeStyle='#34434a';ctx.lineWidth=4;for(let k=0;k<8;k++){let a=k*Math.PI/4;ctx.beginPath();ctx.moveTo(o.x+Math.cos(a)*(o.r-4),o.y+Math.sin(a)*(o.r-4));ctx.lineTo(o.x+Math.cos(a)*(o.r+5),o.y+Math.sin(a)*(o.r+5));ctx.stroke()}}}
+  if(o.type==='moving'||o.type==='saw'||o.type==='rolling'){ctx.fillStyle=(o.type==='saw'||o.type==='rolling')?'#c8d1d1':'#df6c4f';ctx.fillRect(o.x-o.r,o.y-o.r*.65,o.r*2,o.r*1.3);if(o.type==='saw'){ctx.strokeStyle='#34434a';ctx.lineWidth=4;for(let k=0;k<8;k++){let a=k*Math.PI/4;ctx.beginPath();ctx.moveTo(o.x+Math.cos(a)*(o.r-4),o.y+Math.sin(a)*(o.r-4));ctx.lineTo(o.x+Math.cos(a)*(o.r+5),o.y+Math.sin(a)*(o.r+5));ctx.stroke()}}}
   else if(o.type==='static'){ctx.fillStyle='#52616a';ctx.fillRect(o.x-o.r,o.y-o.r,o.r*2,o.r*2);ctx.fillStyle='#dce4dc';ctx.fillRect(o.x-5,o.y-5,10,10)}
   ctx.restore();
  });
