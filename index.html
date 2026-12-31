@@ -328,65 +328,48 @@ function drawMiniMap(s){
  ctx.fillStyle='#fff0c5';ctx.font='bold 9px system-ui';ctx.textAlign='left';ctx.fillText('MAP',x+7,y+11);ctx.restore();
 }
 function drawRacer(p){
- ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.dir+Math.PI/2);ctx.scale(1.22,1.22);
- // Long, low Formula racing chassis with layered ambient shadow
- ctx.fillStyle='rgba(0,0,0,.42)';ctx.beginPath();ctx.ellipse(2,7,20,31,0,0,Math.PI*2);ctx.fill();
- ctx.save();ctx.shadowColor='#000';ctx.shadowBlur=13;ctx.shadowOffsetY=5;
- // Exposed racing slicks, shoulder highlights and sidewall grooves
- for(const x of [-13,13])for(const y of [-15,14]){
-  const tire=ctx.createLinearGradient(x-5,y,x+5,y);tire.addColorStop(0,'#050708');tire.addColorStop(.2,'#30383d');tire.addColorStop(.48,'#080b0d');tire.addColorStop(.8,'#1a2024');tire.addColorStop(1,'#596065');
-  ctx.fillStyle=tire;ctx.beginPath();ctx.roundRect(x-4.8,y-7.5,9.6,15,3.2);ctx.fill();
-  ctx.strokeStyle='rgba(220,226,228,.24)';ctx.lineWidth=.65;for(let k=-2;k<=2;k++){ctx.beginPath();ctx.moveTo(x+k*1.4,y-5);ctx.lineTo(x+k*1.4,y+5);ctx.stroke()}
-  ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(x-3.5,y-5);ctx.lineTo(x-3.5,y+5);ctx.stroke();
- }
+ // Compact, cute top-down runner inspired by friendly pixel-platform game characters.
+ // Visual scale is approximately one third of the previous Formula car.
+ const palettes=[
+  {shirt:p.color,hair:'#38251f',skin:'#ffd0a6',pants:'#27364d',shoe:'#f7f2e8'},
+  {shirt:p.color,hair:'#49302a',skin:'#f3bd91',pants:'#39434b',shoe:'#fff0d5'},
+  {shirt:p.color,hair:'#25232b',skin:'#e9ad82',pants:'#303b59',shoe:'#f5f5f5'},
+  {shirt:p.color,hair:'#6a402b',skin:'#ffdbb5',pants:'#344b42',shoe:'#fff3df'}
+ ];
+ const c=palettes[p.id%palettes.length];
+ ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.dir+Math.PI/2);ctx.scale(.405,.405);
+ // Soft ground shadow
+ ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(1,5,12,15,0,0,Math.PI*2);ctx.fill();
+ // Little shoes and legs
+ ctx.fillStyle=c.pants;
+ ctx.beginPath();ctx.roundRect(-7,1,6,10,2.5);ctx.roundRect(1,1,6,10,2.5);ctx.fill();
+ ctx.fillStyle=c.shoe;
+ ctx.beginPath();ctx.roundRect(-8,8,7,5,2);ctx.roundRect(1,8,7,5,2);ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.65)';ctx.fillRect(-7,9,4,1);ctx.fillRect(2,9,4,1);
+ // Arms, slightly out from the body
+ ctx.strokeStyle=c.skin;ctx.lineWidth=4.5;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(-6,-8);ctx.lineTo(-10,-1);ctx.moveTo(6,-8);ctx.lineTo(10,-1);ctx.stroke();
+ ctx.fillStyle=c.skin;ctx.beginPath();ctx.arc(-10,-1,2.5,0,Math.PI*2);ctx.arc(10,-1,2.5,0,Math.PI*2);ctx.fill();
+ // Rounded colorful hoodie / body
+ ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.roundRect(-8,-12,16,18,5);ctx.fill();
+ const shirt=ctx.createLinearGradient(-8,-10,8,5);shirt.addColorStop(0,'#ffffff');shirt.addColorStop(.18,c.shirt);shirt.addColorStop(.72,c.shirt);shirt.addColorStop(1,'#26313b');
+ ctx.fillStyle=shirt;ctx.beginPath();ctx.roundRect(-7,-13,14,18,4.5);ctx.fill();
+ ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-4,-10);ctx.lineTo(-4,1);ctx.stroke();
+ // Small backpack
+ ctx.fillStyle='#26313b';ctx.beginPath();ctx.roundRect(-8,-10,3,10,1.5);ctx.fill();
+ // Neck and oversized friendly head
+ ctx.fillStyle=c.skin;ctx.beginPath();ctx.roundRect(-3,-17,6,6,2);ctx.fill();
+ ctx.fillStyle=c.skin;ctx.beginPath();ctx.ellipse(0,-21,8.2,9,0,0,Math.PI*2);ctx.fill();
+ // Hair cap with a distinctive silhouette
+ ctx.fillStyle=c.hair;ctx.beginPath();ctx.moveTo(-8,-22);ctx.quadraticCurveTo(-9,-31,0,-31);ctx.quadraticCurveTo(9,-31,8,-21);ctx.quadraticCurveTo(4,-25,0,-24);ctx.quadraticCurveTo(-4,-24,-8,-22);ctx.closePath();ctx.fill();
+ // Face details
+ ctx.fillStyle='#2a2524';ctx.beginPath();ctx.arc(-3,-20,1,0,Math.PI*2);ctx.arc(3,-20,1,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#a85e58';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,-17.5,2,0.15,Math.PI-.15);ctx.stroke();
+ ctx.fillStyle='rgba(245,116,112,.55)';ctx.beginPath();ctx.arc(-5,-17.5,1.2,0,Math.PI*2);ctx.arc(5,-17.5,1.2,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='rgba(24,28,34,.65)';ctx.lineWidth=1.15;ctx.beginPath();ctx.ellipse(0,-21,8.2,9,0,0,Math.PI*2);ctx.stroke();
  ctx.restore();
- // Rear diffuser and multi-plane rear wing
- ctx.fillStyle='#080d11';ctx.beginPath();ctx.moveTo(-8,18);ctx.lineTo(-11,25);ctx.lineTo(11,25);ctx.lineTo(8,18);ctx.closePath();ctx.fill();
- const rear=ctx.createLinearGradient(0,19,0,26);rear.addColorStop(0,'#e7ecec');rear.addColorStop(.2,'#606b70');rear.addColorStop(.58,'#1a242a');rear.addColorStop(1,'#05090c');
- ctx.fillStyle=rear;ctx.beginPath();ctx.moveTo(-19,20);ctx.quadraticCurveTo(0,17,19,20);ctx.lineTo(18,24);ctx.quadraticCurveTo(0,22,-18,24);ctx.closePath();ctx.fill();
- ctx.fillStyle=p.color;ctx.fillRect(-19,18,3,8);ctx.fillRect(16,18,3,8);
- ctx.fillStyle='rgba(255,255,255,.72)';ctx.fillRect(-14,20,28,1);
- // Floor, sidepods and sculpted monocoque
- ctx.fillStyle='#10171c';ctx.beginPath();ctx.moveTo(-9,18);ctx.lineTo(-14,10);ctx.lineTo(-14,-3);ctx.lineTo(-10,-14);ctx.lineTo(-6,-21);ctx.lineTo(6,-21);ctx.lineTo(10,-14);ctx.lineTo(14,-3);ctx.lineTo(14,10);ctx.lineTo(9,18);ctx.closePath();ctx.fill();
- const body=ctx.createLinearGradient(-15,0,15,0);body.addColorStop(0,'#11191e');body.addColorStop(.12,p.color);body.addColorStop(.28,'#f4f5f2');body.addColorStop(.43,p.color);body.addColorStop(.57,'#ffffff');body.addColorStop(.76,p.color);body.addColorStop(.94,'#273139');body.addColorStop(1,'#080d12');
- ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-5,22);ctx.bezierCurveTo(-10,18,-12,10,-11,3);ctx.lineTo(-13,-5);ctx.quadraticCurveTo(-12,-13,-7,-17);ctx.lineTo(-4,-23);ctx.quadraticCurveTo(0,-27,4,-23);ctx.lineTo(7,-17);ctx.quadraticCurveTo(12,-13,13,-5);ctx.lineTo(11,3);ctx.bezierCurveTo(12,10,10,18,5,22);ctx.quadraticCurveTo(0,25,-5,22);ctx.closePath();ctx.fill();
- // Raised sculpted sidepod shoulders and cooling outlets
- for(const side of [-1,1]){
-  ctx.fillStyle='rgba(4,10,14,.72)';ctx.beginPath();ctx.moveTo(side*8,-1);ctx.quadraticCurveTo(side*15,1,side*12,11);ctx.lineTo(side*7,15);ctx.lineTo(side*6,6);ctx.closePath();ctx.fill();
-  const pod=ctx.createLinearGradient(side*7,0,side*14,0);pod.addColorStop(0,'rgba(255,255,255,.45)');pod.addColorStop(.35,p.color);pod.addColorStop(1,'#10171d');
-  ctx.fillStyle=pod;ctx.beginPath();ctx.moveTo(side*8,-1);ctx.quadraticCurveTo(side*15,-2,side*14,7);ctx.lineTo(side*11,14);ctx.lineTo(side*7,12);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='rgba(235,242,242,.55)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(side*9,5);ctx.lineTo(side*12,8);ctx.stroke();
- }
- // Front nose cone with a hard specular ridge
- const nose=ctx.createLinearGradient(-6,-26,6,-2);nose.addColorStop(0,'#f7faf8');nose.addColorStop(.18,p.color);nose.addColorStop(.52,'#ffffff');nose.addColorStop(.76,p.color);nose.addColorStop(1,'#202b32');
- ctx.fillStyle=nose;ctx.beginPath();ctx.moveTo(-6,-17);ctx.quadraticCurveTo(-5,-24,0,-29);ctx.quadraticCurveTo(5,-24,6,-17);ctx.lineTo(3,-1);ctx.quadraticCurveTo(0,3,-3,-1);ctx.closePath();ctx.fill();
- ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,-26);ctx.lineTo(0,-4);ctx.stroke();
- // Front wing: main plane, flap, endplates and carbon struts
- ctx.fillStyle='#0b1116';ctx.beginPath();ctx.moveTo(-20,-22);ctx.quadraticCurveTo(0,-26,20,-22);ctx.lineTo(19,-19);ctx.quadraticCurveTo(0,-22,-19,-19);ctx.closePath();ctx.fill();
- ctx.fillStyle=p.color;ctx.beginPath();ctx.moveTo(-19,-24);ctx.quadraticCurveTo(0,-27,19,-24);ctx.lineTo(18,-22);ctx.quadraticCurveTo(0,-24,-18,-22);ctx.closePath();ctx.fill();
- ctx.fillStyle='#151e24';ctx.fillRect(-20,-25,3,9);ctx.fillRect(17,-25,3,9);
- ctx.strokeStyle='rgba(245,249,248,.78)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(-16,-21);ctx.quadraticCurveTo(0,-24,16,-21);ctx.stroke();
- // Cockpit opening, deep carbon tub, driver helmet and reflective visor
- ctx.fillStyle='#05090d';ctx.beginPath();ctx.ellipse(0,-8,7.2,10.5,0,0,Math.PI*2);ctx.fill();
- const cockpit=ctx.createLinearGradient(-6,-17,6,2);cockpit.addColorStop(0,'#9ed7e8');cockpit.addColorStop(.18,'#315d70');cockpit.addColorStop(.5,'#0b1d29');cockpit.addColorStop(.82,'#050a10');cockpit.addColorStop(1,'#54646b');
- ctx.fillStyle=cockpit;ctx.beginPath();ctx.ellipse(0,-8,5.5,8.7,0,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='rgba(255,255,255,.68)';ctx.beginPath();ctx.ellipse(-2,-12,1.2,3.2,-.35,0,Math.PI*2);ctx.fill();
- ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(0,-9,3.1,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#151d23';ctx.beginPath();ctx.ellipse(0,-9,3.3,2.2,0,0,Math.PI*2);ctx.fill();
- // Titanium halo and mounting struts
- ctx.strokeStyle='#dce3e2';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(0,-3);ctx.moveTo(-6,-10);ctx.quadraticCurveTo(0,-17,6,-10);ctx.stroke();
- ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=.55;ctx.beginPath();ctx.moveTo(-5,-10);ctx.quadraticCurveTo(0,-15,5,-10);ctx.stroke();
- // Brake ducts, louvers, panel seams and sponsor/race-number markings
- ctx.strokeStyle='rgba(5,12,16,.82)';ctx.lineWidth=.8;for(let k=0;k<4;k++){ctx.beginPath();ctx.moveTo(-9,2+k*2.1);ctx.lineTo(-6,1+k*2.1);ctx.moveTo(9,2+k*2.1);ctx.lineTo(6,1+k*2.1);ctx.stroke()}
- ctx.fillStyle='rgba(255,255,255,.92)';ctx.font='900 5.5px system-ui';ctx.textAlign='center';ctx.fillText(String(p.id+1),0,15);
- ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(-2,4,4,1);ctx.fillRect(-2,17,4,1);
- // Mirrors, suspension arms, metallic fasteners and tiny LED rain light
- ctx.strokeStyle='#9da8aa';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-8,-12);ctx.lineTo(-12,-14);ctx.moveTo(8,-12);ctx.lineTo(12,-14);ctx.moveTo(-12,-14);ctx.lineTo(-14,-13);ctx.moveTo(12,-14);ctx.lineTo(14,-13);ctx.stroke();
- ctx.fillStyle='#dce4e4';ctx.beginPath();ctx.ellipse(-13,-14,2,1.3,-.3,0,Math.PI*2);ctx.ellipse(13,-14,2,1.3,.3,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#ff4d3d';ctx.beginPath();ctx.arc(0,23,1.5,0,Math.PI*2);ctx.fill();
- ctx.restore();
- // Name tag follows car without rotating
- ctx.save();ctx.font='700 10px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(p.name,p.x,p.y-38);ctx.fillStyle='#fff';ctx.fillText(p.name,p.x,p.y-38);ctx.restore();
+ // Name label stays upright and is repositioned for the smaller character
+ ctx.save();ctx.font='700 10px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(p.name,p.x,p.y-19);ctx.fillStyle='#fff';ctx.fillText(p.name,p.x,p.y-19);ctx.restore();
 }
 function drawBackdrop(){const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#24372d');g.addColorStop(.48,'#52684b');g.addColorStop(1,'#182b24');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.globalAlpha=.8;ctx.fillStyle=ctx.createPattern(terrainTexture,'repeat');ctx.fillRect(0,0,W,H);ctx.restore();const glow=ctx.createRadialGradient(W*.52,H*.34,10,W*.52,H*.34,Math.max(W,H)*.8);glow.addColorStop(0,'rgba(255,229,170,.17)');glow.addColorStop(1,'rgba(0,0,0,.58)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H)}
 function loop(now){let dt=Math.min(40,now-(last||now));last=now;update(dt,now);draw(now);if(mode==='countdown'||mode==='race')requestAnimationFrame(loop)}
