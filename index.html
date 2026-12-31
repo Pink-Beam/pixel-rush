@@ -22,7 +22,7 @@ button,select{font:inherit}button{border:3px solid #6a5038;border-radius:9px;bac
 #status{position:absolute;left:10px;top:210px;background:#17262bdc;border:1px solid #b58b4e;border-radius:8px;padding:7px 10px;font-size:12px}#dashHud{position:absolute;right:18px;bottom:22px;width:76px;height:76px;display:grid;place-items:center;background:#17262bdc;border:2px solid #b58b4e;border-radius:50%;color:#ffe3a0;font-size:11px;font-weight:900;text-align:center}#dashHud:before,#dashButton:before{content:"";position:absolute;inset:5px;border-radius:50%;background:conic-gradient(#f2bd59 var(--cooldown-angle,0deg),#64706a var(--cooldown-angle,0deg));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}#dashHud .dashIcon{font-size:23px;line-height:1}#dashHud .dashLabel{font-size:10px}#dashButton{position:relative;overflow:hidden}#dashButton .dashContent{position:relative;z-index:1;display:grid;gap:2px;place-items:center}#dashButton .dashSymbol{font-size:21px;line-height:1}
 #centerMessage{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(48px,14vw,100px);font-weight:1000;color:#fff1b5;text-shadow:5px 5px #563e2c;pointer-events:none}
 #mobileControls{position:absolute;z-index:20;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;display:none;justify-content:space-between;align-items:end;padding:0 20px;pointer-events:none}#dashButton{pointer-events:auto;width:82px;height:82px;border-radius:50%;padding:6px;background:#e9a83f;border:3px solid #fff0b8;box-shadow:0 5px 0 #79512b;color:#35251a;font-size:14px;font-weight:1000;touch-action:none}#dashButton.cooldown{background:#77766b;color:#eee;box-shadow:0 5px 0 #444}
-#stick{width:124px;height:124px;border-radius:50%;background:#d9d1b044;border:3px solid #f3e5bd99;position:relative;pointer-events:auto;touch-action:none}
+#stick{width:124px;height:124px;border-radius:50%;background:#d9d1b044;border:3px solid #f3e5bd99;position:fixed;left:0;top:0;transform:translate(-50%,-50%);display:none;pointer-events:none;touch-action:none;z-index:30}
 #nub{position:absolute;width:48px;height:48px;left:35px;top:35px;border-radius:50%;background:#f4d17cdd;border:3px solid #684f35}
 
 
@@ -483,7 +483,7 @@ function drawRacer(p){
 function drawBackdrop(){const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#24372d');g.addColorStop(.48,'#52684b');g.addColorStop(1,'#182b24');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.globalAlpha=.8;ctx.fillStyle=ctx.createPattern(terrainTexture,'repeat');ctx.fillRect(0,0,W,H);ctx.restore();const glow=ctx.createRadialGradient(W*.52,H*.34,10,W*.52,H*.34,Math.max(W,H)*.8);glow.addColorStop(0,'rgba(255,229,170,.17)');glow.addColorStop(1,'rgba(0,0,0,.58)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H)}
 function loop(now){let dt=Math.min(40,now-(last||now));last=now;update(dt,now);draw(now);if(mode==='countdown'||mode==='race')requestAnimationFrame(loop)}
 function activateDash(p=players[0]){if(mode!=='race'||!p||p.finished||(p.dashCooldown||0)>0)return;initAudio();sfx('dash');p.dashCooldown=10000;p.dashTime=520;let dir=Math.hypot(p.vx,p.vy)>35?Math.atan2(p.vy,p.vx):p.dir;p.vx+=Math.cos(dir)*360;p.vy+=Math.sin(dir)*360}addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat){if(mode==='race'||mode==='countdown')pauseGame();else if(mode==='paused')resumeGame();e.preventDefault();return}if(e.key==='Shift'&&!e.repeat){activateDash();e.preventDefault()}keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);addEventListener('blur',()=>keys={});
-const stick=$('stick'),nub=$('nub');let activeStickPointer=null;
+const stick=$('stick'),nub=$('nub');let activeStickPointer=null,stickCaptureTarget=null;
 function joyMove(e){
  const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
  let dx=e.clientX-cx,dy=e.clientY-cy,m=Math.hypot(dx,dy),lim=Math.max(24,Math.min(44,r.width*.36));
@@ -492,20 +492,31 @@ function joyMove(e){
  if(Math.hypot(joy.x,joy.y)<.12)joy={x:0,y:0};
  nub.style.transform='translate('+dx+'px,'+dy+'px)';
 }
-function joyEnd(){activeStickPointer=null;stickOn=false;joy={x:0,y:0};nub.style.transform=''}
-stick.addEventListener('pointerdown',e=>{
- e.preventDefault();activeStickPointer=e.pointerId;stickOn=true;joyMove(e);
- try{stick.setPointerCapture(e.pointerId)}catch(err){}
-});
-stick.addEventListener('pointermove',e=>{if(stickOn&&e.pointerId===activeStickPointer){e.preventDefault();joyMove(e)}});
-stick.addEventListener('pointerup',e=>{if(e.pointerId===activeStickPointer)joyEnd()});
-stick.addEventListener('pointercancel',e=>{if(e.pointerId===activeStickPointer)joyEnd()});
-stick.addEventListener('lostpointercapture',joyEnd);
-stick.addEventListener('contextmenu',e=>e.preventDefault());
-stick.addEventListener('touchstart',e=>{if(!e.touches.length)return;e.preventDefault();stickOn=true;const t=e.touches[0];joyMove(t)},{passive:false});
-stick.addEventListener('touchmove',e=>{if(!stickOn||!e.touches.length)return;e.preventDefault();joyMove(e.touches[0])},{passive:false});
-stick.addEventListener('touchend',e=>{if(!e.touches.length)joyEnd()},{passive:false});
-stick.addEventListener('touchcancel',joyEnd,{passive:false});
+function joyEnd(){
+ const target=stickCaptureTarget,id=activeStickPointer;
+ activeStickPointer=null;stickCaptureTarget=null;stickOn=false;joy={x:0,y:0};
+ nub.style.transform='';stick.style.display='none';
+ if(target&&id!==null){try{if(target.hasPointerCapture(id))target.releasePointerCapture(id)}catch(err){}}
+}
+document.addEventListener('pointerdown',e=>{
+ if((mode!=='race'&&mode!=='countdown')||activeStickPointer!==null)return;
+ if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;
+ // 화면을 가로·세로로 4등분했을 때 왼쪽 아래 영역의 어느 곳을 눌러도 조이스틱 생성.
+ if(e.clientX>=W/2||e.clientY<H/2)return;
+ if(e.target.closest('button,input,select,a'))return;
+ e.preventDefault();
+ activeStickPointer=e.pointerId;stickCaptureTarget=e.target;stickOn=true;
+ stick.style.left=e.clientX+'px';stick.style.top=e.clientY+'px';stick.style.display='block';
+ try{e.target.setPointerCapture(e.pointerId)}catch(err){}
+ joyMove(e);
+},{passive:false});
+document.addEventListener('pointermove',e=>{
+ if(!stickOn||e.pointerId!==activeStickPointer)return;
+ e.preventDefault();joyMove(e);
+},{passive:false});
+document.addEventListener('pointerup',e=>{if(e.pointerId===activeStickPointer)joyEnd()});
+document.addEventListener('pointercancel',e=>{if(e.pointerId===activeStickPointer)joyEnd()});
+document.addEventListener('contextmenu',e=>{if(stickOn)e.preventDefault()});
 const dashButton=$('dashButton');dashButton.addEventListener('pointerdown',e=>{e.preventDefault();activateDash()});dashButton.addEventListener('touchstart',e=>{e.preventDefault();activateDash()},{passive:false});
 const mapToggle=$('mapToggle');function applyDisplayOptions(){mapToggle.style.display=mapOptionEnabled?'block':'none';mapToggle.classList.toggle('off',!mapVisible);mapToggle.textContent=mapVisible?'MAP 숨기기':'MAP 보기';mapToggle.setAttribute('aria-pressed',String(mapVisible));$('distanceHud').style.display=distanceVisible?'block':'none'}
 function toggleMap(){if(!mapOptionEnabled)return;mapVisible=!mapVisible;applyDisplayOptions()}
