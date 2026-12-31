@@ -400,21 +400,41 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
   }
  }
  if(p.ai&&p.dashCooldown<=0){
-  const prey=players[0];let dashX=Math.cos(p.dir),dashY=Math.sin(p.dir),attack=false;
-  const dashAhead=s.obstacles.some(o=>o.d-p.pathPos>20&&o.d-p.pathPos<190&&(o.active||o.warning));
-  const dashP=pointAt(s,p.pathPos+12),dashQ=pointAt(s,Math.min(s.length-12,p.pathPos+150));
+  // 플레이어만 쫓지 않고 앞서거나 근처에 있는 모든 라이벌을 전술 대상으로 선택한다.
+  let targetRival=null,targetScore=Infinity;
+  const fx=Math.cos(p.dir),fy=Math.sin(p.dir);
+  for(const rival of players){
+   if(rival===p||rival.finished)continue;
+   const dx=rival.x-p.x,dy=rival.y-p.y,dist=Math.hypot(dx,dy)||1;
+   if(dist>560||dist<34)continue;
+   const forward=(dx*fx+dy*fy)/dist;
+   if(forward<-.22)continue;
+   const score=dist+(rival.pathPos<p.pathPos?-75:0)+(rival.id===0?-35:0);
+   if(score<targetScore){targetScore=score;targetRival=rival}
+  }
+  const dashAhead=s.obstacles.some(o=>o.d-p.pathPos>18&&o.d-p.pathPos<205&&(o.active||o.warning));
+  const dashP=pointAt(s,p.pathPos+12),dashQ=pointAt(s,Math.min(s.length-12,p.pathPos+155));
   const dl=Math.hypot(dashP.tx,dashP.ty)||1,ql=Math.hypot(dashQ.tx,dashQ.ty)||1;
   const straightness=(dashP.tx*dashQ.tx+dashP.ty*dashQ.ty)/(dl*ql);
-  const dashSafe=straightness>.72&&!dashAhead;
-  if(prey&&!prey.finished){const dx=prey.x-p.x,dy=prey.y-p.y,dist=Math.hypot(dx,dy)||1,fx=dx/dist,fy=dy/dist,forward=dashX*fx+dashY*fy;const attackRange=190+p.skill*500;
-   if(dashSafe&&dist<attackRange&&forward>-.18&&p.skill>(difficulty==='EASY'?.48:difficulty==='NORMAL'?.55:.58)){
-    const lead=Math.min(.42,dist/850),tx=prey.x+prey.vx*lead-p.x,ty=prey.y+prey.vy*lead-p.y,tl=Math.hypot(tx,ty)||1;dashX=tx/tl;dashY=ty/tl;attack=true;
+  const dashSafe=straightness>.68&&!dashAhead;
+  let dashX=fx,dashY=fy,attack=false;
+  if(targetRival){
+   const dx=targetRival.x-p.x,dy=targetRival.y-p.y,dist=Math.hypot(dx,dy)||1;
+   const forward=(dx*fx+dy*fy)/dist;
+   const attackRange=300+p.skill*260;
+   if(dist<attackRange&&forward>.18&&!dashAhead){
+    const lead=Math.min(.5,dist/720),tx=targetRival.x+targetRival.vx*lead-p.x,ty=targetRival.y+targetRival.vy*lead-p.y,tl=Math.hypot(tx,ty)||1;
+    // 직선 추격만 하지 않도록 AI마다 살짝 다른 추월 각도를 준다.
+    const side=(p.id%2?1:-1)*(12+(p.id%3)*7),nx=-fy,ny=fx;
+    dashX=(tx/tl*.88+nx*side/Math.max(1,dist)*.12);dashY=(ty/tl*.88+ny*side/Math.max(1,dist)*.12);
+    const al=Math.hypot(dashX,dashY)||1;dashX/=al;dashY/=al;attack=true;
    }
   }
-  if(!attack&&dashSafe){const forward=pointAt(s,Math.min(s.length-12,p.pathPos+90));const fl=Math.hypot(forward.tx,forward.ty)||1;dashX=forward.tx/fl;dashY=forward.ty/fl}
-  // 안전 경로가 없으면 대쉬하지 않고 짧게 재판단한다.
-  if(dashSafe||attack){p.dashCooldown=10000+(1-p.skill)*8000;p.dashTime=520;const boost=360;p.vx+=dashX*boost;p.vy+=dashY*boost}
-  else p.dashCooldown=900;
+  if(!attack&&dashSafe){const forward=pointAt(s,Math.min(s.length-12,p.pathPos+100));const fl=Math.hypot(forward.tx,forward.ty)||1;dashX=forward.tx/fl;dashY=forward.ty/fl}
+  if(attack||dashSafe){
+   p.dashCooldown=8200+(1-p.skill)*4200;p.dashTime=520;
+   const boost=attack?430:360;p.vx+=dashX*boost;p.vy+=dashY*boost;
+  }else p.dashCooldown=650;
  }
  let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=520*(p.ai?(p.aiPace||1):1);if(p.ai)speed*=p.aiCornerFactor||1;if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
  let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=p.ai?610+(p.skill||0)*90:570;if(p.dashTime>0)max*=1.75;let v=Math.hypot(p.vx,p.vy);if(v>max&&p.knockbackTime<=0){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
