@@ -112,7 +112,7 @@ const themes=[
 const tierNames=['EASY','NORMAL','HARD','HELL'],tierOffset=()=>tierNames.indexOf(difficulty)*30;
 function rng(seed){let n=seed>>>0;return ()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296}}
 function makeMaze(seed,tier,number,theme){
- const rand=rng(seed),N=20+Math.floor((number-1)/3)+tier*2;
+ const rand=rng(seed),N=9+Math.floor((number-1)*.28)+tier*2;
  let startSide=Math.floor(rand()*4),goalSide=(startSide+1+Math.floor(rand()*3))%4;
  function edge(side){let v=2+Math.floor(rand()*(N-4));return side===0?[v,0]:side===1?[N-1,v]:side===2?[v,N-1]:[0,v]}
  const st=edge(startSide),goal=edge(goalSide),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -136,12 +136,19 @@ function makeMaze(seed,tier,number,theme){
  const checkpointCount=Math.max(2,Math.min(6,Math.floor(length/1700)));const checkpoints=Array.from({length:checkpointCount},(_,i)=>({d:length*(i+1)/(checkpointCount+1),index:i+1}));
  const stage={name:theme[0],bg:theme[1],road:theme[2],theme:theme[3],path:points,length,width:mapSize,height:mapSize,obstacles:[],walls,checkpoints,tier,number,seed,gridSize:N,spacing,margin};
  const hazardTypes=['static','moving','electric','laser','missile','pop','spinner','pendulum','crusher','spikes','conveyor','wind','mine','falling','gate','fire','saw'];
- const weights=tier===0?[2,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1]:tier===1?[1,2,2,2,2,2,2,1,1,2,1,1,1,1,2,1,1]:tier===2?[1,2,2,2,2,2,2,2,2,2,1,1,2,2,2,2,2]:[1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2];
+ const unlockedByTier=[
+  ['static','moving','spikes'],
+  ['static','moving','spikes','electric','laser','pop','conveyor','wind'],
+  ['static','moving','spikes','electric','laser','pop','conveyor','wind','spinner','pendulum','crusher','mine','falling'],
+  hazardTypes
+ ];
+ const availableHazards=hazardTypes.filter(type=>unlockedByTier[tier].includes(type));
+ const weights=availableHazards.map(type=>({static:3,moving:2,spikes:2,electric:2,laser:1.5,pop:2,conveyor:1.5,wind:1.5,spinner:2,pendulum:2,crusher:2,mine:1.5,falling:1.5,missile:2,gate:2,fire:2,saw:2}[type]||1));
  const totalWeight=weights.reduce((a,b)=>a+b,0);
- const obstacleCount=10+tier*7+Math.floor(number*1.35);
+ const obstacleCount=4+tier*3+Math.floor(number*.65);
  for(let i=0;i<obstacleCount;i++){
-  let d=length*(.055+(i+.5)/obstacleCount*.89),pt=pointAt(stage,d),side=rand()<.5?-1:1,pick=rand()*totalWeight,type=hazardTypes[0];
-  for(let j=0;j<hazardTypes.length;j++){pick-=weights[j];if(pick<=0){type=hazardTypes[j];break}}
+  let d=length*(.055+(i+.5)/obstacleCount*.89),pt=pointAt(stage,d),side=rand()<.5?-1:1,pick=rand()*totalWeight,type=availableHazards[0];
+  for(let j=0;j<availableHazards.length;j++){pick-=weights[j];if(pick<=0){type=availableHazards[j];break}}
   stage.obstacles.push({d,offset:side*(28+rand()*44),type,phase:rand()*Math.PI*2,period:type==='electric'?1900+rand()*700:type==='laser'?2400+rand()*900:type==='missile'||type==='falling'?3000+rand()*1200:1300+rand()*1100,r:14+tier*2,x:pt.x,y:pt.y,x2:pt.x,y2:pt.y,active:true,warning:false,impactX:pt.x,impactY:pt.y,dir:side,force:40+rand()*45});
  }
  return stage
