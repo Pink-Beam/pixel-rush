@@ -83,8 +83,13 @@ function makeMaze(seed,tier,number,theme){
  const spacing=150,margin=180,points=cells.map(p=>({x:margin+p[1]*spacing,y:margin+p[0]*spacing,d:0}));
  let length=0;for(let i=0;i<points.length;i++){if(i)length+=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);points[i].d=length}
  const mapSize=margin*2+(N-1)*spacing+180,stage={name:theme[0],bg:theme[1],road:theme[2],theme:theme[3],path:points,length,width:mapSize,height:mapSize,obstacles:[],tier,number,seed};
- const count=5+tier*3+Math.floor(number/4);
- for(let i=0;i<count;i++){let d=length*(.12+(i+.5)/count*.78),pt=pointAt(stage,d),side=rand()<.5?-1:1,type=(tier>=1&&i%3===1)?'moving':(tier>=2&&i%3===2)?'pop':'static';stage.obstacles.push({d,offset:side*(26+rand()*28),type,phase:rand()*Math.PI*2,period:900+rand()*1100,r:14+tier*1.5,x:pt.x,y:pt.y,active:true})}
+ const count=7+tier*4+Math.floor(number/2);
+ const hazardTypes=tier===0?['static','moving','electric','missile']:tier===1?['static','moving','electric','laser','missile']:tier===2?['moving','electric','laser','missile','pop']:['moving','electric','laser','missile','pop','laser'];
+ for(let i=0;i<count;i++){
+  let d=length*(.09+(i+.5)/count*.84),pt=pointAt(stage,d),side=rand()<.5?-1:1,type=hazardTypes[Math.floor(rand()*hazardTypes.length)];
+  if(i%5===4&&tier>=1)type='laser';
+  stage.obstacles.push({d,offset:side*(30+rand()*38),type,phase:rand()*Math.PI*2,period:type==='electric'?2100+rand()*900:type==='laser'?2600+rand()*1000:type==='missile'?3200+rand()*1200:900+rand()*1100,r:14+tier*1.8,x:pt.x,y:pt.y,active:true,warning:false,impactAt:0});
+ }
  return stage
 }
 const stages=[];for(let tier=0;tier<4;tier++)for(let i=0;i<20;i++)stages.push(makeMaze(8101+tier*1009+i*71,tier,i+1,themes[(i+tier*3)%20]));
@@ -100,16 +105,68 @@ function beginCountdown(){mode='countdown';countdownStart=performance.now();$('c
 function beginRace(){mode='race';raceStart=performance.now();players.forEach((p,i)=>{let q=pointAt(stages[stageIndex],10);p.x=q.x+(i%4-1.5)*8;p.y=q.y+(Math.floor(i/4)-.5)*12;p.vx=p.vy=0;p.pathPos=0;p.progress=0;p.finished=false});camera.x=players[0].x;camera.y=players[0].y;camera.zoom=2;$('centerMessage').textContent='GO!';setTimeout(()=>{if(mode==='race')$('centerMessage').textContent=''},650)}
 function finishRace(){mode='results';hud.style.display='none';overlay.style.display='grid';let order=[...players.filter(p=>p.finished).sort((a,b)=>a.finishTime-b.finishTime),...players.filter(p=>!p.finished)];panel.innerHTML='<div class="logo" style="font-size:42px">FINISH!</div><h2>경기 결과</h2><div id="resultList">'+order.map((p,i)=>'<div class="result"><span>'+(i+1)+'위 · <b style="color:'+p.color+'">'+p.name+'</b></span><span>'+(p.finished?(p.finishTime/1000).toFixed(2)+'초':'미완주')+'</span></div>').join('')+'</div><div class="row"><button class="secondary" id="lobby">로비로</button><button id="next">'+(stageIndex<tierOffset()+19?'다음 스테이지':'다시 도전')+'</button></div>';$('lobby').onclick=showLobby;$('next').onclick=()=>{stageIndex=stageIndex<tierOffset()+19?stageIndex+1:tierOffset();showStages()}}
 function resetPlayer(p){let s=stages[stageIndex],q=pointAt(s,10),len=Math.hypot(q.tx,q.ty)||1,nx=-q.ty/len,ny=q.tx/len,lane=((p.id%4)-1.5)*12;p.x=q.x+nx*lane;p.y=q.y+ny*lane;p.vx=p.vy=0;p.pathPos=0;p.progress=0;p.stun=650}
-function updateObstacles(s,now){for(let o of s.obstacles){let p=pointAt(s,o.d),len=Math.hypot(p.tx,p.ty)||1,nx=-p.ty/len,ny=p.tx/len,offset=o.offset;if(o.type==='moving')offset+=Math.sin(now/o.period+o.phase)*66;if(o.type==='pop'){let phase=(now/o.period+o.phase)%(Math.PI*2);o.active=phase<Math.PI*.78;offset+=Math.sin(o.phase)*12}o.x=p.x+nx*offset;o.y=p.y+ny*offset}}
+function updateObstacles(s,now){
+ for(let o of s.obstacles){
+  let p=pointAt(s,o.d),len=Math.hypot(p.tx,p.ty)||1,nx=-p.ty/len,ny=p.tx/len,offset=o.offset,phase=(now/o.period+o.phase)%(Math.PI*2);
+  o.warning=false;o.active=true;
+  if(o.type==='moving')offset+=Math.sin(now/o.period+o.phase)*68;
+  if(o.type==='pop'){o.active=phase<Math.PI*.72;offset+=Math.sin(o.phase)*10}
+  if(o.type==='electric'){o.active=phase<Math.PI*1.05;o.warning=phase>Math.PI*.72&&phase<Math.PI*1.05}
+  if(o.type==='laser'){o.active=phase<Math.PI*.78;o.warning=phase>Math.PI*.48&&phase<Math.PI*.78}
+  if(o.type==='missile'){
+   const cycle=(now/o.period+o.phase)%(Math.PI*2);o.warning=cycle>Math.PI*.55&&cycle<Math.PI*1.15;o.active=cycle>=Math.PI*1.15&&cycle<Math.PI*1.42;
+   o.impactX=p.x+nx*offset;o.impactY=p.y+ny*offset;
+  }
+  o.x=p.x+nx*offset;o.y=p.y+ny*offset;
+ }
+}
 function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-Math.floor((now-countdownStart)/850);$('centerMessage').textContent=n>0?String(n):'GO!';if(now-countdownStart>=2550)beginRace();return}if(mode!=='race')return;
  updateObstacles(s,now);let elapsed=now-raceStart;$('raceClock').textContent=(elapsed/60000|0).toString().padStart(2,'0')+':'+((elapsed/1000|0)%60).toString().padStart(2,'0');
  players.forEach(p=>{if(p.finished)return;p.stun=Math.max(0,p.stun-dt);let ax=0,ay=0;
  if(!p.ai){ax=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+joy.x;ay=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+joy.y}
- else{let look=110+p.skill*125,target=pointAt(s,Math.min(s.length-20,p.pathPos+look)),dx=target.x-p.x,dy=target.y-p.y,dist=Math.max(1,Math.hypot(dx,dy));ax=dx/dist;ay=dy/dist;let near=s.obstacles.find(o=>o.active&&Math.hypot(o.x-p.x,o.y-p.y)<115+p.skill*25);if(near){let side=(p.id%2?1:-1);ax+=(-dy/dist)*side*.65;ay+=(dx/dist)*side*.65}}
+ else{
+  const look=190+p.skill*250,nearD=p.pathPos+look;
+  let lane=0,brake=false,bestThreat=null,bestScore=Infinity;
+  for(const o of s.obstacles){
+   const ahead=o.d-p.pathPos;if(ahead<35||ahead>look+230)continue;
+   if(o.type==='electric'||o.type==='laser'){
+    if(o.active||o.warning){if(ahead<bestScore){bestScore=ahead;bestThreat=o;}}
+    continue;
+   }
+   const op=pointAt(s,o.d),olen=Math.hypot(op.tx,op.ty)||1,onx=-op.ty/olen,ony=op.tx/olen;
+   const ox=op.x+onx*o.offset,oy=op.y+ony*o.offset;
+   const pp=pointAt(s,Math.min(s.length,p.pathPos+ahead)),dist=Math.hypot(pp.x-ox,pp.y-oy);
+   const danger=105+p.skill*22;
+   if(dist<danger&&ahead<bestScore){bestScore=ahead;bestThreat=o;}
+  }
+  if(bestThreat&&(bestThreat.type==='electric'||bestThreat.type==='laser')){
+   const gap=bestThreat.d-p.pathPos;
+   if(gap<155+p.skill*35){brake=true;lane=0}
+  }else if(bestThreat){
+   const op=pointAt(s,bestThreat.d),olen=Math.hypot(op.tx,op.ty)||1,onx=-op.ty/olen,ony=op.tx/olen;
+   const hazardOffset=bestThreat.offset;
+   const preferred=hazardOffset>=0?-1:1;
+   lane=preferred*(48+p.skill*13);
+  }
+  const targetD=Math.min(s.length-12,p.pathPos+look);
+  const targetBase=pointAt(s,targetD),tlen=Math.hypot(targetBase.tx,targetBase.ty)||1,tnx=-targetBase.ty/tlen,tny=targetBase.tx/tlen;
+  const target={x:targetBase.x+tnx*lane,y:targetBase.y+tny*lane};
+  let dx=target.x-p.x,dy=target.y-p.y,dist=Math.max(1,Math.hypot(dx,dy));
+  ax=dx/dist;ay=dy/dist;
+  if(brake){p.vx*=Math.pow(.025,dt/1000);p.vy*=Math.pow(.025,dt/1000);ax=0;ay=0}
+ }
  let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=p.ai?280+p.skill*260:520;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
  let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=p.ai?340+p.skill*210:570,v=Math.hypot(p.vx,p.vy);if(v>max){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
  let proj=projectPath(s,p.x,p.y);p.pathPos=Math.max(0,Math.min(s.length,proj.d));if(proj.dist>76||p.x<0||p.y<0||p.x>s.width||p.y>s.height){resetPlayer(p)}
- for(let o of s.obstacles){if(!o.active)continue;if(Math.hypot(p.x-o.x,p.y-o.y)<o.r+12){resetPlayer(p);break}}
+ for(let o of s.obstacles){
+  if(!o.active)continue;
+  if(o.type==='electric'||o.type==='laser'){
+   let near=projectPath(s,p.x,p.y);
+   if(Math.abs(near.d-o.d)<23&&near.dist<82){resetPlayer(p);break}
+  }else if(o.type==='missile'){
+   if(Math.hypot(p.x-o.impactX,p.y-o.impactY)<o.r+27){resetPlayer(p);break}
+  }else if(Math.hypot(p.x-o.x,p.y-o.y)<o.r+12){resetPlayer(p);break}
+ }
  if(p.pathPos>=s.length-30){p.finished=true;p.finishTime=now-raceStart;p.progress=1}else p.progress=p.pathPos/s.length;
  });
  for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){let a=players[i],b=players[j];if(a.finished||b.finished)continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<30){let nx=d?dx/d:(i%2?1:-1),ny=d?dy/d:0,overlap=30-d;a.x-=nx*overlap*.5;a.y-=ny*overlap*.5;b.x+=nx*overlap*.5;b.y+=ny*overlap*.5;let rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rel<0){let impulse=Math.max(315,-3.45*rel);a.vx-=nx*impulse*.5;a.vy-=ny*impulse*.5;b.vx+=nx*impulse*.5;b.vy+=ny*impulse*.5}}}
@@ -118,7 +175,28 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
 function draw(now){let s=stages[stageIndex]||stages[0];ctx.clearRect(0,0,W,H);if(mode==='lobby'||mode==='results'){drawBackdrop();return}if(mode==='countdown')updateObstacles(s,now);ctx.save();ctx.translate(W/2,H/2);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-camera.x,-camera.y);ctx.fillStyle=s.bg;ctx.fillRect(0,0,s.width,s.height);for(let x=0;x<s.width;x+=64)for(let y=0;y<s.height;y+=64){ctx.fillStyle=((x/64+y/64|0)%2)?'#ffffff08':'#101d1808';ctx.fillRect(x,y,64,64)}
  ctx.beginPath();s.path.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle='#594b39';ctx.lineWidth=184;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();ctx.beginPath();s.path.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle=s.road;ctx.lineWidth=168;ctx.stroke();ctx.beginPath();s.path.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle='#ead9aa';ctx.lineWidth=3;ctx.setLineDash([16,18]);ctx.stroke();ctx.setLineDash([]);
  let a=pointAt(s,0),z=pointAt(s,s.length),drawLine=(p,col)=>{let l=Math.hypot(p.tx,p.ty)||1,nx=-p.ty/l,ny=p.tx/l;ctx.strokeStyle=col;ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(p.x-nx*82,p.y-ny*82);ctx.lineTo(p.x+nx*82,p.y+ny*82);ctx.stroke()};drawLine(a,'#f3d477');drawLine(z,'#fff');
- s.obstacles.forEach(o=>{if(!o.active)return;ctx.fillStyle='#17231e88';ctx.beginPath();ctx.arc(o.x+5,o.y+7,o.r,0,Math.PI*2);ctx.fill();ctx.fillStyle=o.type==='moving'?'#df6c4f':o.type==='pop'?'#e6c75e':'#52616a';ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff0';ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(o.x-5,o.y-3,10,5);if(o.type==='pop'){ctx.fillStyle='#5b302a';ctx.fillRect(o.x-7,o.y+o.r-3,14,5)}});
+ s.obstacles.forEach(o=>{
+  let base=pointAt(s,o.d),bl=Math.hypot(base.tx,base.ty)||1,bnx=-base.ty/bl,bny=base.tx/bl;
+  if(o.type==='electric'||o.type==='laser'){
+   const col=o.type==='electric'?'#71f4e8':'#ff365d',glow=o.active?1:o.warning?.65:.18;
+   ctx.save();ctx.globalAlpha=glow;ctx.shadowColor=col;ctx.shadowBlur=o.active?24:8;ctx.strokeStyle=col;ctx.lineWidth=o.type==='laser'?7:5;ctx.beginPath();ctx.moveTo(base.x-bnx*76,base.y-bny*76);ctx.lineTo(base.x+bnx*76,base.y+bny*76);ctx.stroke();
+   if(o.type==='electric'){for(let k=-3;k<=3;k++){let t=k/4;ctx.fillStyle='#d8ffff';ctx.fillRect(base.x+bnx*76*t-3,base.y+bny*76*t-3,6,6)}}
+   else{ctx.fillStyle=o.active?'#ffb5c1':'#ff526c';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(o.warning?'CHARGING':'LASER',base.x,base.y-22)}
+   ctx.restore();return;
+  }
+  if(o.type==='missile'){
+   ctx.save();ctx.strokeStyle=o.warning?'#ffcf58':'#e95e4e';ctx.lineWidth=4;ctx.setLineDash([7,6]);ctx.beginPath();ctx.arc(o.impactX,o.impactY,o.warning?o.r+24:o.r+10,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+   if(o.warning){ctx.fillStyle='#ffb13b';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('INCOMING',o.impactX,o.impactY-30)}
+   if(o.active){ctx.fillStyle='#ffdf79';ctx.beginPath();ctx.arc(o.impactX,o.impactY,o.r+5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d94b36';ctx.beginPath();ctx.arc(o.impactX,o.impactY,o.r,0,Math.PI*2);ctx.fill()}
+   else if(o.warning){ctx.fillStyle='#e9e1c5';ctx.save();ctx.translate(o.impactX-18,o.impactY-65);ctx.rotate(.35);ctx.fillRect(0,0,36,12);ctx.fillStyle='#e45d43';ctx.fillRect(24,0,8,12);ctx.restore()}
+   ctx.restore();return;
+  }
+  if(!o.active)return;
+  ctx.fillStyle='#17231e88';ctx.beginPath();ctx.arc(o.x+5,o.y+7,o.r,0,Math.PI*2);ctx.fill();
+  if(o.type==='moving'){ctx.fillStyle='#df6c4f';ctx.fillRect(o.x-o.r,o.y-o.r*.65,o.r*2,o.r*1.3);ctx.fillStyle='#ffd2a2';ctx.fillRect(o.x-4,o.y-3,8,6)}
+  else if(o.type==='pop'){ctx.fillStyle='#e6c75e';ctx.beginPath();ctx.moveTo(o.x,o.y-o.r-7);ctx.lineTo(o.x+o.r,o.y+o.r);ctx.lineTo(o.x-o.r,o.y+o.r);ctx.closePath();ctx.fill();ctx.fillStyle='#5b302a';ctx.fillRect(o.x-7,o.y+o.r-3,14,5)}
+  else{ctx.fillStyle='#52616a';ctx.fillRect(o.x-o.r,o.y-o.r,o.r*2,o.r*2);ctx.fillStyle='#dce4dc';ctx.fillRect(o.x-5,o.y-5,10,10)}
+ });
  players.forEach(drawRacer);ctx.restore();if(mode==='countdown'||mode==='race')drawMiniMap(s);
 }
 function drawMiniMap(s){
