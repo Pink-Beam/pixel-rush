@@ -207,24 +207,17 @@ function makeMaze(seed,tier,number,theme){
  for(let row=0;row<N;row++)for(let col=0;col<N;col++)if(!pathSet.has(row*N+col))walls.push({x:margin+col*spacing,y:margin+row*spacing,seed:rand()});
  const checkpointCount=Math.max(2,Math.min(6,Math.floor(length/1700)));const checkpoints=Array.from({length:checkpointCount},(_,i)=>({d:length*(i+1)/(checkpointCount+1),index:i+1}));
  const decorations=[];for(let y=42;y<mapSize-30;y+=86)for(let x=42;x<mapSize-30;x+=86){if(rand()>.76)continue;let near=Infinity;for(const p of points)near=Math.min(near,Math.hypot(x-p.x,y-p.y));if(near<178)continue;const roll=rand();decorations.push({x:x+(rand()-.5)*34,y:y+(rand()-.5)*34,seed:rand(),type:roll<.34?'tree':roll<.52?'flower':roll<.65?'rock':roll<.76?'stump':roll<.88?'garden':roll<.96?'pond':'cottage'})}// 모든 스테이지에 좁은 통로를 보장하고, 난이도가 높을수록 개수와 폭을 강화한다.
- const narrowCandidates=[];
- for(let i=0;i<points.length-1;i++){
-  const a=points[i],b=points[i+1],seg=b.d-a.d;
-  if(seg<115||a.d<length*.08||b.d>length*.92)continue;
-  // 직선뿐 아니라 완만한 코너 진입부에도 좁은 통로 후보를 배치한다.
-  narrowCandidates.push({start:a.d+34,end:b.d-34,mid:(a.d+b.d)/2});
- }
- narrowCandidates.sort(()=>rand()-.5);
  const narrowSections=[],narrowCount=2+tier*2;
- for(const c of narrowCandidates){
-  if(narrowSections.length>=narrowCount)break;
-  if(narrowSections.some(n=>Math.abs((n.start+n.end)/2-c.mid)<260))continue;
-  narrowSections.push({start:c.start,end:c.end,width:[76,62,48,36][tier]});
- }
- if(!narrowSections.length){
-  const candidates=points.slice(1,-1).filter(p=>p.d>length*.12&&p.d<length*.88);
-  const p=candidates[Math.floor(candidates.length/2)]||points[Math.floor(points.length/2)];
-  narrowSections.push({start:Math.max(0,p.d-38),end:Math.min(length,p.d+38),width:[82,70,58,46][tier]});
+ // 좁은 구간을 짧은 목이 아닌 여러 미로 칸 길이의 연속 협로로 구성한다.
+ const narrowSpan=Math.min(560+tier*110,(length*.72)/narrowCount);
+ const narrowWidth=[76,62,48,36][tier];
+ for(let i=0;i<narrowCount;i++){
+  const slotStart=length*.12+(length*.76/narrowCount)*i;
+  const slotEnd=length*.12+(length*.76/narrowCount)*(i+1);
+  const center=(slotStart+slotEnd)/2+(rand()-.5)*(slotEnd-slotStart)*.22;
+  const span=Math.max(260,narrowSpan);
+  const sectionStart=Math.max(length*.045,Math.min(length*.91-span,center-span/2));
+  narrowSections.push({start:sectionStart,end:sectionStart+span,width:narrowWidth});
  }
  const stage={name:theme[0],bg:theme[1],road:theme[2],theme:theme[3],path:points,length,width:mapSize,height:mapSize,obstacles:[],walls,decorations,checkpoints,tier,number,seed,gridSize:N,spacing,margin,narrowSections};
  const hazardTypes=['static','moving','electric','laser','missile','pop','spinner','pendulum','crusher','spikes','conveyor','wind','mine','falling','gate','fire','saw','rolling','rotor','shockwave'];
