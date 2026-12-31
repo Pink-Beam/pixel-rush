@@ -134,17 +134,28 @@ function makeMaze(seed,tier,number,theme){
  const mapSize=margin*2+(N-1)*spacing+210,walls=[];
  for(let row=0;row<N;row++)for(let col=0;col<N;col++)if(!pathSet.has(row*N+col))walls.push({x:margin+col*spacing,y:margin+row*spacing,seed:rand()});
  const checkpointCount=Math.max(2,Math.min(6,Math.floor(length/1700)));const checkpoints=Array.from({length:checkpointCount},(_,i)=>({d:length*(i+1)/(checkpointCount+1),index:i+1}));
- const decorations=[];for(let y=42;y<mapSize-30;y+=86)for(let x=42;x<mapSize-30;x+=86){if(rand()>.76)continue;let near=Infinity;for(const p of points)near=Math.min(near,Math.hypot(x-p.x,y-p.y));if(near<178)continue;const roll=rand();decorations.push({x:x+(rand()-.5)*34,y:y+(rand()-.5)*34,seed:rand(),type:roll<.34?'tree':roll<.52?'flower':roll<.65?'rock':roll<.76?'stump':roll<.88?'garden':roll<.96?'pond':'cottage'})}// 각 코스에 직선 구간 하나를 골라 폭이 좁아지는 구간을 배치한다.
+ const decorations=[];for(let y=42;y<mapSize-30;y+=86)for(let x=42;x<mapSize-30;x+=86){if(rand()>.76)continue;let near=Infinity;for(const p of points)near=Math.min(near,Math.hypot(x-p.x,y-p.y));if(near<178)continue;const roll=rand();decorations.push({x:x+(rand()-.5)*34,y:y+(rand()-.5)*34,seed:rand(),type:roll<.34?'tree':roll<.52?'flower':roll<.65?'rock':roll<.76?'stump':roll<.88?'garden':roll<.96?'pond':'cottage'})}// 모든 스테이지에 좁은 통로를 보장하고, 난이도가 높을수록 개수와 폭을 강화한다.
  const narrowCandidates=[];
- for(let i=0;i<points.length-3;i++){
-  const a=points[i],b=points[i+1],c=points[i+2],d=points[i+3];
-  const dx1=Math.sign(b.x-a.x),dy1=Math.sign(b.y-a.y),dx2=Math.sign(c.x-b.x),dy2=Math.sign(c.y-b.y),dx3=Math.sign(d.x-c.x),dy3=Math.sign(d.y-c.y);
-  if(dx1===dx2&&dy1===dy2&&dx2===dx3&&dy2===dy3&&a.d>length*.12&&d.d<length*.88)narrowCandidates.push({start:a.d+24,end:d.d-24});
+ for(let i=0;i<points.length-1;i++){
+  const a=points[i],b=points[i+1],seg=b.d-a.d;
+  if(seg<115||a.d<length*.08||b.d>length*.92)continue;
+  const prev=i>0?points[i-1]:null,next=i+2<points.length?points[i+2]:null;
+  const dx=b.x-a.x,dy=b.y-a.y;
+  const straightPrev=!prev|| (Math.sign(a.x-prev.x)===Math.sign(dx)&&Math.sign(a.y-prev.y)===Math.sign(dy));
+  const straightNext=!next|| (Math.sign(next.x-b.x)===Math.sign(dx)&&Math.sign(next.y-b.y)===Math.sign(dy));
+  if(straightPrev&&straightNext)narrowCandidates.push({start:a.d+34,end:b.d-34,mid:(a.d+b.d)/2});
  }
- let narrowSections=[];
- if(narrowCandidates.length){
-  const chosen=narrowCandidates[Math.floor(rand()*narrowCandidates.length)];
-  narrowSections.push({start:chosen.start,end:chosen.end,width:92});
+ narrowCandidates.sort(()=>rand()-.5);
+ const narrowSections=[],narrowCount=1+tier;
+ for(const c of narrowCandidates){
+  if(narrowSections.length>=narrowCount)break;
+  if(narrowSections.some(n=>Math.abs((n.start+n.end)/2-c.mid)<260))continue;
+  narrowSections.push({start:c.start,end:c.end,width:[82,70,58,46][tier]});
+ }
+ if(!narrowSections.length){
+  const candidates=points.slice(1,-1).filter(p=>p.d>length*.12&&p.d<length*.88);
+  const p=candidates[Math.floor(candidates.length/2)]||points[Math.floor(points.length/2)];
+  narrowSections.push({start:Math.max(0,p.d-38),end:Math.min(length,p.d+38),width:[82,70,58,46][tier]});
  }
  const stage={name:theme[0],bg:theme[1],road:theme[2],theme:theme[3],path:points,length,width:mapSize,height:mapSize,obstacles:[],walls,decorations,checkpoints,tier,number,seed,gridSize:N,spacing,margin,narrowSections};
  const hazardTypes=['static','moving','electric','laser','missile','pop','spinner','pendulum','crusher','spikes','conveyor','wind','mine','falling','gate','fire','saw'];
@@ -181,7 +192,7 @@ function resumeGame(){if(mode!=='paused')return;const pausedFor=performance.now(
 function renderSettings(){const screen=settingsTab==='화면';panel.innerHTML='<h2>환경설정</h2><div class="settingsLayout"><nav class="settingsTabs"><button id="screenTab" class="'+(screen?'active':'')+'">화면</button><button id="soundTab" class="'+(!screen?'active':'')+'">음향</button></nav><section class="settingsContent">'+(screen?'<h3>화면 표시</h3><label class="settingRow"><span>미니맵</span><input id="miniMapOption" type="checkbox" '+(mapVisible?'checked':'')+'></label><label class="settingRow"><span>이동한 거리</span><input id="distanceOption" type="checkbox" '+(distanceVisible?'checked':'')+'></label><p class="hint">선택을 해제하면 경기 화면에서 해당 UI가 숨겨집니다.</p>':'<h3>음향 설정</h3><label class="settingRow"><span>전체 음량</span><input id="masterVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.master*100)+'"></label><label class="settingRow"><span>배경음</span><input id="bgmVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.bgm*100)+'"></label><label class="settingRow"><span>효과음</span><input id="sfxVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.sfx*100)+'"></label><p class="hint">배경음과 효과음의 음량을 각각 조절할 수 있습니다.</p>')+'</section></div><div class="row"><button class="secondary" id="settingsBack">뒤로</button></div>';$('screenTab').onclick=()=>{settingsTab='화면';renderSettings()};$('soundTab').onclick=()=>{settingsTab='음향';renderSettings()};$('settingsBack').onclick=renderPause;if(!screen){['masterVolume','bgmVolume','sfxVolume'].forEach((id,i)=>{const key=['master','bgm','sfx'][i],el=$(id);el.oninput=()=>{audioLevels[key]=Number(el.value)/100;initAudio();applyAudioLevels()}})}if(screen){$('miniMapOption').onchange=e=>{mapOptionEnabled=e.target.checked;mapVisible=mapOptionEnabled;applyDisplayOptions()};$('distanceOption').onchange=e=>{distanceVisible=e.target.checked;applyDisplayOptions()}}}
 $('pauseButton').addEventListener('click',pauseGame);
 
-const mobileCamera=()=>Math.min(W,H)<700?1.12:2;function startGame(){initAudio();sfx('menu');let s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){let p=spawnPoint(s,i);players.push({id:i,name:names[i],x:p.x,y:p.y,vx:0,vy:0,dir:Math.atan2(pointAt(s,p.d).ty,pointAt(s,p.d).tx),spawnLane:p.lane||0,color:colors[i],progress:0,pathPos:p.d,finished:false,finishTime:0,stun:0,knockbackTime:0,ai:i>0,skill:0,dashCooldown:i===0?0:2600+i*620,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.35+Math.random()*.4,aiLane:0,aiLaneTarget:(Math.random()-.5)*72,aiLaneChangeAt:performance.now()+700+Math.random()*1800,aiWanderPhase:Math.random()*Math.PI*2,aiPace:.94+Math.random()*.12,aiAvoidSide:0,aiAvoidD:-1,aiAvoidUntil:0,aiStuckTime:0,aiStuckLastD:p.d})}let skills={EASY:.28,NORMAL:.5,HARD:.74,HELL:.94},stageSkill=(stageIndex%30)/29*.06;players.slice(1).forEach(p=>{p.skill=Math.min(.99,skills[difficulty]+stageSkill);p.aggression=.25+p.skill*.8});mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent=difficulty+' · '+String((stageIndex%30)+1).padStart(2,'0')+' '+s.name;$('centerMessage').textContent='3';countdownStart=performance.now();camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();requestAnimationFrame(loop)}
+const mobileCamera=()=>Math.min(W,H)<700?1.12:2;function startGame(){initAudio();sfx('menu');let s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){let p=spawnPoint(s,i);players.push({id:i,name:names[i],x:p.x,y:p.y,vx:0,vy:0,dir:Math.atan2(pointAt(s,p.d).ty,pointAt(s,p.d).tx),spawnLane:p.lane||0,color:colors[i],progress:0,pathPos:p.d,finished:false,finishTime:0,stun:0,knockbackTime:0,ai:i>0,skill:0,dashCooldown:i===0?0:2600+i*620,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.35+Math.random()*.4,aiLane:0,aiLaneTarget:(Math.random()-.5)*72,aiLaneChangeAt:performance.now()+700+Math.random()*1800,aiWanderPhase:Math.random()*Math.PI*2,aiPace:.94+Math.random()*.12,aiAvoidSide:0,aiAvoidD:-1,aiAvoidUntil:0,aiStuckTime:0,aiStuckLastD:p.d})}let skills={EASY:.42,NORMAL:.66,HARD:.84,HELL:.98},stageSkill=(stageIndex%30)/29*.02;players.slice(1).forEach(p=>{p.skill=Math.min(1,skills[difficulty]+stageSkill);p.aggression=.35+p.skill*.65;p.aiPace=.985+p.skill*.115+(Math.random()-.5)*.025});mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent=difficulty+' · '+String((stageIndex%30)+1).padStart(2,'0')+' '+s.name;$('centerMessage').textContent='3';countdownStart=performance.now();camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();requestAnimationFrame(loop)}
 function beginCountdown(){mode='countdown';countdownStart=performance.now();$('centerMessage').textContent='3'}
 function beginRace(){lastCountdownSfx=0;mode='race';raceStart=performance.now();players.forEach((p,i)=>{let q=spawnPoint(stages[stageIndex],i);p.x=q.x;p.y=q.y;p.spawnLane=q.lane||0;p.vx=p.vy=0;p.pathPos=q.d;p.progress=0;p.finished=false;p.dashCooldown=p.ai?10000+(1-p.skill)*8000:0;p.dashTime=0;p.checkpointD=0;p.checkpointIndex=0});camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();$('centerMessage').textContent='GO!';setTimeout(()=>{if(mode==='race')$('centerMessage').textContent=''},650)}
 function finishRace(){sfx('finish');mode='results';hud.style.display='none';overlay.style.display='grid';let order=[...players.filter(p=>p.finished).sort((a,b)=>a.finishTime-b.finishTime),...players.filter(p=>!p.finished)];panel.innerHTML='<div class="logo" style="font-size:42px">FINISH!</div><h2>경기 결과</h2><div id="resultList">'+order.map((p,i)=>'<div class="result"><span>'+(i+1)+'위 · <b style="color:'+p.color+'">'+p.name+'</b></span><span>'+(p.finished?(p.finishTime/1000).toFixed(2)+'초':'미완주')+'</span></div>').join('')+'</div><div class="row"><button class="secondary" id="lobby">로비로</button><button id="next">'+(stageIndex<tierOffset()+29?'다음 스테이지':'다시 도전')+'</button></div>';$('lobby').onclick=showLobby;$('next').onclick=()=>{stageIndex=stageIndex<tierOffset()+29?stageIndex+1:tierOffset();showStages()}}
@@ -227,7 +238,7 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
  if(!p.ai){ax=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+joy.x;ay=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+joy.y}
  else{
   // 난이도별 판단 거리: 높은 난이도일수록 더 멀리 보고 장애물/코너를 예측한다.
-  const look=230+p.skill*390;
+  const look=300+p.skill*520;
   let lane=0,nearestHazard=null,hazardAhead=Infinity,hazardSide=0;
   // 각 AI는 서로 다른 주행 성향과 차선 목표를 유지하며, 일정 시간마다 추월·안전 주행 라인을 바꾼다.
   if(now>=p.aiLaneChangeAt){const style=(p.id%4);const bias=style===0?-1:style===1?1:(Math.random()-.5)*.9;p.aiLaneTarget=bias*(24+Math.random()*38);p.aiLaneChangeAt=now+950+Math.random()*2300}
@@ -258,15 +269,17 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
   if(p.aiAvoidD>=0&&p.pathPos>p.aiAvoidD+72){p.aiAvoidD=-1;p.aiAvoidSide=0}
   if(p.aiAvoidD>=0&&p.pathPos<p.aiAvoidD+72){
    const urgency=Math.max(0,1-(p.aiAvoidD-p.pathPos)/(look+120));
-   const offset=nearestHazard&&['electric','laser','gate','fire','spinner','pendulum'].includes(nearestHazard.type)?49:46;
-   lane+=p.aiAvoidSide*offset*(.88+urgency*.2);
+   const offset=nearestHazard&&['electric','laser','gate','fire','spinner','pendulum'].includes(nearestHazard.type)?61:57;
+   lane+=p.aiAvoidSide*offset*(.92+urgency*.22);
   }
   // 코너의 회전량을 미리 읽고, 급커브에서는 목표점을 가까이 둬 벽을 가로지르는 조향을 방지.
   const current=pointAt(s,p.pathPos+8),future=pointAt(s,Math.min(s.length-12,p.pathPos+Math.max(100,look*.55)));
   const cl=Math.hypot(current.tx,current.ty)||1,fl=Math.hypot(future.tx,future.ty)||1;
   const dot=Math.max(-1,Math.min(1,(current.tx*future.tx+current.ty*future.ty)/(cl*fl)));
   const turn=Math.acos(dot);
-  const baseLook=58+p.skill*105+(p.id%3)*13;
+  // 급커브에서는 AI가 미리 감속해 관성으로 바깥 벽에 밀려나는 현상을 줄인다.
+  p.aiCornerFactor=Math.max(.62,Math.min(1,1-turn*(.19+p.skill*.13)));
+  const baseLook=48+p.skill*88+(p.id%3)*8;
   const adaptiveLook=Math.max(42,baseLook-turn*78);
   const targetD=Math.min(s.length-12,p.pathPos+adaptiveLook);
   const targetBase=pointAt(s,targetD),tlen=Math.hypot(targetBase.tx,targetBase.ty)||1;
@@ -310,10 +323,12 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
     const lead=Math.min(.42,dist/850),tx=prey.x+prey.vx*lead-p.x,ty=prey.y+prey.vy*lead-p.y,tl=Math.hypot(tx,ty)||1;dashX=tx/tl;dashY=ty/tl;attack=true;
    }
   }
-  if(!attack&&dashSafe){const forward=pointAt(s,Math.min(s.length-12,p.pathPos+90));const fl=Math.hypot(forward.tx,forward.ty)||1;dashX=forward.tx/fl;dashY=forward.ty/fl}else if(!dashSafe){p.dashCooldown=900}
-  p.dashCooldown=10000+(1-p.skill)*8000;p.dashTime=520;if(p.id===0)sfx('dash');const boost=360;p.vx+=dashX*boost;p.vy+=dashY*boost;
+  if(!attack&&dashSafe){const forward=pointAt(s,Math.min(s.length-12,p.pathPos+90));const fl=Math.hypot(forward.tx,forward.ty)||1;dashX=forward.tx/fl;dashY=forward.ty/fl}
+  // 안전 경로가 없으면 대쉬하지 않고 짧게 재판단한다.
+  if(dashSafe||attack){p.dashCooldown=10000+(1-p.skill)*8000;p.dashTime=520;const boost=360;p.vx+=dashX*boost;p.vy+=dashY*boost}
+  else p.dashCooldown=900;
  }
- let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=520*(p.ai?(p.aiPace||1):1);if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
+ let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=520*(p.ai?(p.aiPace||1):1);if(p.ai)speed*=p.aiCornerFactor||1;if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
  let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=570;if(p.dashTime>0)max*=1.75;let v=Math.hypot(p.vx,p.vy);if(v>max&&p.knockbackTime<=0){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
  let proj=projectPath(s,p.x,p.y,p.ai?p.pathPos:null,p.ai?300:Infinity);p.pathPos=Math.max(0,Math.min(s.length,proj.d));
  if(p.ai){
