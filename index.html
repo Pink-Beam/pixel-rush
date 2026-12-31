@@ -64,7 +64,7 @@ const themes=[
 const tierNames=['EASY','NORMAL','HARD','HELL'],tierOffset=()=>tierNames.indexOf(difficulty)*20;
 function rng(seed){let n=seed>>>0;return ()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296}}
 function makeMaze(seed,tier,number,theme){
- const rand=rng(seed),N=13,grid=Array.from({length:N},()=>Array(N).fill(0));
+ const rand=rng(seed),N=11+Math.floor((number-1)/5),grid=Array.from({length:N},()=>Array(N).fill(0));
  let startSide=Math.floor(rand()*4),goalSide=(startSide+1+Math.floor(rand()*3))%4;
  function edge(side){let v=2+Math.floor(rand()*(N-4));return side===0?[v,0]:side===1?[N-1,v]:side===2?[v,N-1]:[0,v]}
  const st=edge(startSide),goal=edge(goalSide),stack=[[...st]],seen=new Set([st.join(',')]),parent=new Map();
