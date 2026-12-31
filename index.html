@@ -181,7 +181,7 @@ function resumeGame(){if(mode!=='paused')return;const pausedFor=performance.now(
 function renderSettings(){const screen=settingsTab==='화면';panel.innerHTML='<h2>환경설정</h2><div class="settingsLayout"><nav class="settingsTabs"><button id="screenTab" class="'+(screen?'active':'')+'">화면</button><button id="soundTab" class="'+(!screen?'active':'')+'">음향</button></nav><section class="settingsContent">'+(screen?'<h3>화면 표시</h3><label class="settingRow"><span>미니맵</span><input id="miniMapOption" type="checkbox" '+(mapVisible?'checked':'')+'></label><label class="settingRow"><span>이동한 거리</span><input id="distanceOption" type="checkbox" '+(distanceVisible?'checked':'')+'></label><p class="hint">선택을 해제하면 경기 화면에서 해당 UI가 숨겨집니다.</p>':'<h3>음향 설정</h3><label class="settingRow"><span>전체 음량</span><input id="masterVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.master*100)+'"></label><label class="settingRow"><span>배경음</span><input id="bgmVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.bgm*100)+'"></label><label class="settingRow"><span>효과음</span><input id="sfxVolume" type="range" min="0" max="100" value="'+Math.round(audioLevels.sfx*100)+'"></label><p class="hint">배경음과 효과음의 음량을 각각 조절할 수 있습니다.</p>')+'</section></div><div class="row"><button class="secondary" id="settingsBack">뒤로</button></div>';$('screenTab').onclick=()=>{settingsTab='화면';renderSettings()};$('soundTab').onclick=()=>{settingsTab='음향';renderSettings()};$('settingsBack').onclick=renderPause;if(!screen){['masterVolume','bgmVolume','sfxVolume'].forEach((id,i)=>{const key=['master','bgm','sfx'][i],el=$(id);el.oninput=()=>{audioLevels[key]=Number(el.value)/100;initAudio();applyAudioLevels()}})}if(screen){$('miniMapOption').onchange=e=>{mapOptionEnabled=e.target.checked;mapVisible=mapOptionEnabled;applyDisplayOptions()};$('distanceOption').onchange=e=>{distanceVisible=e.target.checked;applyDisplayOptions()}}}
 $('pauseButton').addEventListener('click',pauseGame);
 
-const mobileCamera=()=>Math.min(W,H)<700?1.12:2;function startGame(){initAudio();sfx('menu');let s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){let p=spawnPoint(s,i);players.push({id:i,name:names[i],x:p.x,y:p.y,vx:0,vy:0,dir:Math.atan2(pointAt(s,p.d).ty,pointAt(s,p.d).tx),spawnLane:p.lane||0,color:colors[i],progress:0,pathPos:p.d,finished:false,finishTime:0,stun:0,knockbackTime:0,ai:i>0,skill:0,dashCooldown:i===0?0:2600+i*620,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.35+Math.random()*.4})}let skills={EASY:.28,NORMAL:.5,HARD:.74,HELL:.94},stageSkill=(stageIndex%30)/29*.06;players.slice(1).forEach(p=>{p.skill=Math.min(.99,skills[difficulty]+stageSkill);p.aggression=.25+p.skill*.8});mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent=difficulty+' · '+String((stageIndex%30)+1).padStart(2,'0')+' '+s.name;$('centerMessage').textContent='3';countdownStart=performance.now();camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();requestAnimationFrame(loop)}
+const mobileCamera=()=>Math.min(W,H)<700?1.12:2;function startGame(){initAudio();sfx('menu');let s=stages[stageIndex];players=[];for(let i=0;i<racerCount;i++){let p=spawnPoint(s,i);players.push({id:i,name:names[i],x:p.x,y:p.y,vx:0,vy:0,dir:Math.atan2(pointAt(s,p.d).ty,pointAt(s,p.d).tx),spawnLane:p.lane||0,color:colors[i],progress:0,pathPos:p.d,finished:false,finishTime:0,stun:0,knockbackTime:0,ai:i>0,skill:0,dashCooldown:i===0?0:2600+i*620,dashTime:0,checkpointD:0,checkpointIndex:0,aggression:.35+Math.random()*.4,aiAvoidSide:0,aiAvoidD:-1,aiAvoidUntil:0,aiStuckTime:0,aiStuckLastD:p.d})}let skills={EASY:.28,NORMAL:.5,HARD:.74,HELL:.94},stageSkill=(stageIndex%30)/29*.06;players.slice(1).forEach(p=>{p.skill=Math.min(.99,skills[difficulty]+stageSkill);p.aggression=.25+p.skill*.8});mode='countdown';overlay.style.display='none';hud.style.display='block';$('stageName').textContent=difficulty+' · '+String((stageIndex%30)+1).padStart(2,'0')+' '+s.name;$('centerMessage').textContent='3';countdownStart=performance.now();camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();requestAnimationFrame(loop)}
 function beginCountdown(){mode='countdown';countdownStart=performance.now();$('centerMessage').textContent='3'}
 function beginRace(){lastCountdownSfx=0;mode='race';raceStart=performance.now();players.forEach((p,i)=>{let q=spawnPoint(stages[stageIndex],i);p.x=q.x;p.y=q.y;p.spawnLane=q.lane||0;p.vx=p.vy=0;p.pathPos=q.d;p.progress=0;p.finished=false;p.dashCooldown=p.ai?10000+(1-p.skill)*8000:0;p.dashTime=0;p.checkpointD=0;p.checkpointIndex=0});camera.x=players[0].x;camera.y=players[0].y;camera.zoom=mobileCamera();$('centerMessage').textContent='GO!';setTimeout(()=>{if(mode==='race')$('centerMessage').textContent=''},650)}
 function finishRace(){sfx('finish');mode='results';hud.style.display='none';overlay.style.display='grid';let order=[...players.filter(p=>p.finished).sort((a,b)=>a.finishTime-b.finishTime),...players.filter(p=>!p.finished)];panel.innerHTML='<div class="logo" style="font-size:42px">FINISH!</div><h2>경기 결과</h2><div id="resultList">'+order.map((p,i)=>'<div class="result"><span>'+(i+1)+'위 · <b style="color:'+p.color+'">'+p.name+'</b></span><span>'+(p.finished?(p.finishTime/1000).toFixed(2)+'초':'미완주')+'</span></div>').join('')+'</div><div class="row"><button class="secondary" id="lobby">로비로</button><button id="next">'+(stageIndex<tierOffset()+29?'다음 스테이지':'다시 도전')+'</button></div>';$('lobby').onclick=showLobby;$('next').onclick=()=>{stageIndex=stageIndex<tierOffset()+29?stageIndex+1:tierOffset();showStages()}}
@@ -243,14 +243,20 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
    const width=['electric','laser','gate','fire','spinner','pendulum'].includes(o.type)?128:108;
    if(Math.abs(side)<width&&ahead<hazardAhead){nearestHazard=o;hazardAhead=ahead;hazardSide=side}
   }
-  // 장애물 반대쪽으로 우회. 전면 차단형도 정지 대신 좌/우 안전 후보를 선택한다.
+  // 장애물 회피 방향을 잠시 고정해 좌우로 반복 선회하는 현상을 방지한다.
   if(nearestHazard){
-   const base=pointAt(s,nearestHazard.d),len=Math.hypot(base.tx,base.ty)||1,nx=-base.ty/len,ny=base.tx/len;
    const obstacleSide=hazardSide || ((p.id%2)?1:-1);
-   const preferred=obstacleSide>0?-1:1;
-   const urgency=Math.max(0,1-hazardAhead/(look+120));
-   const offset=['electric','laser','gate','fire'].includes(nearestHazard.type)?38:Math.min(42,25+p.skill*17);
-   lane+=preferred*offset*(.65+urgency*.55);
+   if(p.aiAvoidD<0||Math.abs(nearestHazard.d-p.aiAvoidD)>55||now>p.aiAvoidUntil){
+    p.aiAvoidSide=obstacleSide>0?-1:1;
+    p.aiAvoidD=nearestHazard.d;
+   }
+   p.aiAvoidUntil=now+1250;
+  }
+  if(p.aiAvoidD>=0&&p.pathPos>p.aiAvoidD+72){p.aiAvoidD=-1;p.aiAvoidSide=0}
+  if(p.aiAvoidD>=0&&p.pathPos<p.aiAvoidD+72){
+   const urgency=Math.max(0,1-(p.aiAvoidD-p.pathPos)/(look+120));
+   const offset=nearestHazard&&['electric','laser','gate','fire','spinner','pendulum'].includes(nearestHazard.type)?49:46;
+   lane+=p.aiAvoidSide*offset*(.88+urgency*.2);
   }
   // 코너의 회전량을 미리 읽고, 급커브에서는 목표점을 가까이 둬 벽을 가로지르는 조향을 방지.
   const current=pointAt(s,p.pathPos+8),future=pointAt(s,Math.min(s.length-12,p.pathPos+Math.max(100,look*.55)));
@@ -306,7 +312,17 @@ function update(dt,now){let s=stages[stageIndex];if(mode==='countdown'){let n=3-
  }
  let mag=Math.hypot(ax,ay);if(mag>1){ax/=mag;ay/=mag}if(p.stun<=0){let speed=520;if(p.dashTime>0)speed*=1.85;p.vx+=ax*speed*dt/1000;p.vy+=ay*speed*dt/1000}
  let friction=Math.pow(.0018,dt/1000);p.vx*=friction;p.vy*=friction;let max=570;if(p.dashTime>0)max*=1.75;let v=Math.hypot(p.vx,p.vy);if(v>max&&p.knockbackTime<=0){p.vx*=max/v;p.vy*=max/v}p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000;if(v>8)p.dir=Math.atan2(p.vy,p.vx);
- let proj=projectPath(s,p.x,p.y,p.ai?p.pathPos:null,p.ai?300:Infinity);p.pathPos=Math.max(0,Math.min(s.length,proj.d));const roadHalf=pathHalfWidth(s,p.pathPos),safeHalf=roadHalf-(p.ai?5:0);if(proj.dist<=safeHalf){for(const cp of s.checkpoints){if(p.pathPos>=cp.d&&p.checkpointIndex<cp.index){p.checkpointD=cp.d;p.checkpointIndex=cp.index;if(p.id===0)sfx('checkpoint')}}}if(proj.dist>safeHalf||p.x<0||p.y<0||p.x>s.width||p.y>s.height){resetPlayer(p)}
+ let proj=projectPath(s,p.x,p.y,p.ai?p.pathPos:null,p.ai?300:Infinity);p.pathPos=Math.max(0,Math.min(s.length,proj.d));
+ if(p.ai){
+  if(p.pathPos-p.aiStuckLastD<1.8)p.aiStuckTime+=dt;else{p.aiStuckTime=0;p.aiStuckLastD=p.pathPos}
+  // 1.4초 이상 진행도가 멈추면 현재 코스 접선 방향으로 강제 탈출한다.
+  if(p.aiStuckTime>1400){
+   const escape=pointAt(s,Math.min(s.length-12,p.pathPos+100)),el=Math.hypot(escape.tx,escape.ty)||1,side=p.aiAvoidSide||((p.id%2)?1:-1),nx=-escape.ty/el,ny=escape.tx/el;
+   p.vx=escape.tx/el*300+nx*side*190;p.vy=escape.ty/el*300+ny*side*190;
+   p.aiAvoidUntil=now+1100;p.aiStuckTime=0;p.aiStuckLastD=p.pathPos;
+  }
+ }
+ const roadHalf=pathHalfWidth(s,p.pathPos),safeHalf=roadHalf-(p.ai?5:0);if(proj.dist<=safeHalf){for(const cp of s.checkpoints){if(p.pathPos>=cp.d&&p.checkpointIndex<cp.index){p.checkpointD=cp.d;p.checkpointIndex=cp.index;if(p.id===0)sfx('checkpoint')}}}if(proj.dist>safeHalf||p.x<0||p.y<0||p.x>s.width||p.y>s.height){resetPlayer(p)}
  for(let o of s.obstacles){
   if(!o.active)continue;
   if(['electric','laser','gate','fire','spinner'].includes(o.type)){
