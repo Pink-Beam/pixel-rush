@@ -139,11 +139,8 @@ function makeMaze(seed,tier,number,theme){
  for(let i=0;i<points.length-1;i++){
   const a=points[i],b=points[i+1],seg=b.d-a.d;
   if(seg<115||a.d<length*.08||b.d>length*.92)continue;
-  const prev=i>0?points[i-1]:null,next=i+2<points.length?points[i+2]:null;
-  const dx=b.x-a.x,dy=b.y-a.y;
-  const straightPrev=!prev|| (Math.sign(a.x-prev.x)===Math.sign(dx)&&Math.sign(a.y-prev.y)===Math.sign(dy));
-  const straightNext=!next|| (Math.sign(next.x-b.x)===Math.sign(dx)&&Math.sign(next.y-b.y)===Math.sign(dy));
-  if(straightPrev&&straightNext)narrowCandidates.push({start:a.d+34,end:b.d-34,mid:(a.d+b.d)/2});
+  // 직선뿐 아니라 완만한 코너 진입부에도 좁은 통로 후보를 배치한다.
+  narrowCandidates.push({start:a.d+34,end:b.d-34,mid:(a.d+b.d)/2});
  }
  narrowCandidates.sort(()=>rand()-.5);
  const narrowSections=[],narrowCount=2+tier*2;
