@@ -268,17 +268,26 @@ function netHostConn(c){
  net.connections.push(c);c.on('data',d=>{
   if(!d||typeof d!=='object')return;
   if(d.type==='hello'){
-   if(net.roster.length>=8){netSend(c,{type:'error',message:'방이 가득 찼어.'});c.close();return}
-   const id=net.roster.length;c.__slot=id;net.roster.push({id,name:String(d.name||('플레이어 '+(id+1))).slice(0,12),ready:true,conn:c,peerId:d.peerId});
+   const peerId=String(d.peerId||'');
+   let id=peerId?net.roster.findIndex(p=>p.peerId===peerId):-1;
+   if(id<0&&Number.isInteger(c.__slot)&&net.roster[c.__slot])id=c.__slot;
+   if(id>=0){
+    const old=net.roster[id].conn;
+    c.__slot=id;net.roster[id].conn=c;
+    if(old&&old!==c&&old.open){try{old.close()}catch(e){}}
+   }else{
+    if(net.roster.length>=8){netSend(c,{type:'error',message:'방이 가득 찼어.'});c.close();return}
+    id=net.roster.length;c.__slot=id;net.roster.push({id,name:String(d.name||('플레이어 '+(id+1))).slice(0,12),ready:true,conn:c,peerId});
+   }
    netSend(c,{type:'welcome',slot:id,roster:net.roster.map((p,i)=>({id:i,name:p.name,ready:!!p.ready,peerId:p.peerId})),selectedMap:net.selectedMap,code:net.code});netHostRefresh();
   }else if(d.type==='rejoin'){
-   const id=net.roster.findIndex(p=>p.peerId===d.peerId);if(id>=0){c.__slot=id;net.roster[id].conn=c;netSend(c,{type:'migrated',slot:id,roster:net.roster.map((p,i)=>({id:i,name:p.name,ready:true,peerId:p.peerId})),selectedMap:net.selectedMap,code:net.code});netHostRefresh()}
+   const id=net.roster.findIndex(p=>p.peerId===d.peerId);if(id>=0){const old=net.roster[id].conn;c.__slot=id;net.roster[id].conn=c;if(old&&old!==c&&old.open){try{old.close()}catch(e){}}netSend(c,{type:'migrated',slot:id,roster:net.roster.map((p,i)=>({id:i,name:p.name,ready:true,peerId:p.peerId})),selectedMap:net.selectedMap,code:net.code});netHostRefresh()}
   }else if(d.type==='input'&&Number.isInteger(c.__slot)&&players[c.__slot]){
    const p=players[c.__slot];p.remoteInput={x:Math.max(-1,Math.min(1,Number(d.x)||0)),y:Math.max(-1,Math.min(1,Number(d.y)||0))};
    if(d.dash&&!p.remoteDashLatch&&p.dashCooldown<=0){p.remoteDashLatch=true;p.dashCooldown=10000;p.dashTime=520;const a=Math.hypot(p.vx,p.vy)>35?Math.atan2(p.vy,p.vx):p.dir;p.vx+=Math.cos(a)*360;p.vy+=Math.sin(a)*360}if(!d.dash)p.remoteDashLatch=false;
   }else if(d.type==='retire'&&net.role==='host'&&players[d.slot]){const p=players[d.slot];p.retired=true;p.remoteInput={x:0,y:0};p.vx=0;p.vy=0;netBroadcast({type:'retired',slot:d.slot});}else if(d.type==='mapRoom'&&net.role==='host'&&mode==='results'){net.started=false;mode='room';netBroadcast({type:'room',roster:net.roster.map((p,i)=>({id:i,name:p.name,ready:true,peerId:p.peerId})),selectedMap:net.selectedMap,code:net.code});netRoomRender()}
  });
- c.on('close',()=>{if(!net.started&&net.role==='host'&&Number.isInteger(c.__slot)){net.roster=net.roster.filter(p=>p.conn!==c);net.roster.forEach((p,i)=>p.id=i);netHostRefresh()}});
+ c.on('close',()=>{if(!net.started&&net.role==='host'&&Number.isInteger(c.__slot)&&net.roster[c.__slot]&&net.roster[c.__slot].conn===c){net.roster=net.roster.filter(p=>p.conn!==c);net.roster.forEach((p,i)=>p.id=i);netHostRefresh()}});
 }
 function netCreate(){
  netReset();net.role='host';net.nickname=playerNickname;net.roster=[{id:0,name:playerNickname,ready:true,peerId:null}];net.selectedMap=null;
