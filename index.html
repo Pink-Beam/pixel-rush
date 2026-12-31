@@ -43,6 +43,76 @@ h2{margin:8px 0 14px;color:#f5ce75}.hint{font-size:12px;color:#b8c9bd;line-heigh
 @media(max-height:500px) and (pointer:coarse){#mobileControls{bottom:5px}#stick{width:76px;height:76px}#nub{width:38px;height:38px;left:calc(50% - 19px);top:calc(50% - 19px)}#dashButton{width:62px;height:62px}#topHud{padding:4px 6px}#progressTrack{height:7px}}
 
 #pauseButton{position:absolute;right:12px;top:max(10px,env(safe-area-inset-top));z-index:6;pointer-events:auto;padding:6px 12px;font-size:12px;border-width:2px;box-shadow:0 2px 0 #6a5038}#distanceHud{position:absolute;left:12px;top:96px;padding:7px 10px;background:#17262bdc;border:1px solid #b58b4e;border-radius:8px;font-size:12px;font-weight:900;color:#fff0c5;pointer-events:none}#overlay.pauseOverlay{background:#0b171dcc;z-index:20}.pauseMenu{display:grid;gap:12px;max-width:330px;margin:20px auto 4px}.pauseMenu button{width:100%;font-size:17px;padding:13px}.settingsLayout{display:grid;grid-template-columns:145px 1fr;gap:14px;text-align:left;margin-top:18px}.settingsTabs{display:grid;align-content:start;gap:8px}.settingsTabs button{padding:12px 8px;text-align:center;background:#d8d0ad}.settingsTabs button.active{background:#f2bd59;outline:2px solid #fff1bd}.settingsContent{min-height:190px;padding:16px;background:#1b3034;border:2px solid #9a794b;border-radius:10px}.settingRow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #ffffff20;font-weight:800}.settingRow input[type=checkbox]{width:21px;height:21px;accent-color:#f2bd59}.settingRow input[type=range]{width:48%;accent-color:#f2bd59}@media(max-width:520px){#pauseButton{right:7px;top:max(8px,env(safe-area-inset-top));padding:5px 9px;font-size:10px}#mapToggle{width:78px}#distanceHud{top:86px;left:8px;font-size:10px;padding:5px 7px}.settingsLayout{grid-template-columns:105px 1fr;gap:8px}.settingsContent{padding:10px;min-height:180px}.settingsTabs button{font-size:12px}}
+
+/* --- PIXEL RUSH visual polish --- */
+:root{--ink:#101d22;--panel:#20363a;--cream:#fff0c9;--gold:#f4c66d;--green:#8fc47a;--red:#e87968}
+html,body{background:#101d22}
+#game{background:#1d332b}
+#overlay{
+ background:
+  radial-gradient(ellipse at 50% 34%,rgba(244,198,109,.16),transparent 42%),
+  radial-gradient(ellipse at 12% 88%,rgba(104,166,119,.18),transparent 36%),
+  radial-gradient(ellipse at 90% 12%,rgba(96,157,162,.15),transparent 34%),
+  linear-gradient(145deg,rgba(9,22,27,.82),rgba(13,29,31,.96));
+}
+.panel{
+ position:relative;isolation:isolate;
+ background:
+  radial-gradient(ellipse at 50% 0%,rgba(255,226,163,.12),transparent 48%),
+  repeating-linear-gradient(135deg,rgba(255,255,255,.018) 0 2px,transparent 2px 8px),
+  linear-gradient(155deg,#304b4b,#1c3438 72%);
+ border:3px solid #d2ad69;border-radius:18px;
+ box-shadow:0 0 0 5px rgba(14,28,29,.85),0 12px 0 #101d20,0 26px 70px #000a,inset 0 1px 0 #fff4c455;
+}
+.panel:before{content:"";position:absolute;inset:8px;border:1px solid rgba(245,207,132,.22);border-radius:11px;pointer-events:none;z-index:-1}
+.logo{
+ color:#ffe19a;letter-spacing:3px;font-weight:1000;
+ text-shadow:0 2px 0 #8d5b35,2px 4px 0 #593c2d,0 0 22px #f3c66b88;
+ filter:drop-shadow(0 5px 9px #0006);
+}
+.sub{color:#d4dfca;line-height:1.65}
+h2{color:#ffe09a;text-shadow:0 2px 0 #704c34;letter-spacing:.5px}
+button{
+ border:2px solid #ffe3a0;border-radius:11px;
+ background:linear-gradient(180deg,#ffdc8a,#e7aa4b);
+ box-shadow:0 4px 0 #76502e,0 7px 16px #0003,inset 0 1px 0 #fff9d9;
+ transition:filter .15s,transform .15s,box-shadow .15s;
+}
+button:hover{filter:brightness(1.09) saturate(1.08);transform:translateY(-1px)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #76502e}
+button.secondary,.choice{background:linear-gradient(180deg,#f0e6c7,#c8bd9a);border-color:#f3e5bd;color:#342d22}
+.choice.active{background:linear-gradient(180deg,#ffe49c,#e8b64f);outline:2px solid #fff3c9;box-shadow:0 0 0 4px #f2bd5933,0 4px 0 #76502e}
+#topHud{
+ background:linear-gradient(135deg,rgba(14,31,35,.96),rgba(32,55,54,.94));
+ border:1px solid #e4c17d;border-radius:13px;
+ box-shadow:0 5px 0 #101a1b,0 9px 22px #0006,inset 0 1px 0 #fff4c455;
+ backdrop-filter:blur(8px);
+}
+#progressTrack{background:#354a43;border:1px solid #e8d6a7;box-shadow:inset 0 2px 4px #0008}
+#progressFill{background:linear-gradient(90deg,#80b86e,#e6c36d);box-shadow:0 0 9px #f3d17b88}
+.marker{box-shadow:0 0 7px #ff8b72}
+#mapToggle,#pauseButton{border-color:#e9ce91;background:linear-gradient(180deg,#fff0bd,#dfb45e);box-shadow:0 3px 0 #76502e,0 5px 12px #0004}
+#status,#distanceHud,#dashHud{
+ background:linear-gradient(145deg,rgba(14,31,35,.94),rgba(37,60,58,.9));
+ border:1px solid #d8b66e;box-shadow:0 4px 14px #0005,inset 0 1px 0 #fff3c433;
+ backdrop-filter:blur(6px);
+}
+#dashHud{border-width:2px;box-shadow:0 0 0 4px #182c2b99,0 5px 18px #0007,inset 0 0 15px #f4c66b22}
+#centerMessage{color:#fff1bf;text-shadow:0 3px 0 #805638,3px 6px 0 #302a22,0 0 24px #ffe39a99}
+#stick{background:radial-gradient(circle,#f4d17c55,#233c3544);border:2px solid #fff0b8aa;box-shadow:0 0 0 5px #14282155,inset 0 0 18px #fff3}
+#nub{background:linear-gradient(145deg,#fff0b5,#d99d4d);box-shadow:0 3px 8px #0006}
+#dashButton{background:linear-gradient(145deg,#ffe69b,#e89c36);box-shadow:0 5px 0 #79512b,0 8px 18px #0006,inset 0 1px 0 #fff8}
+#dashButton.cooldown{background:linear-gradient(145deg,#aaa99a,#696d65)}
+.result{background:linear-gradient(90deg,#172b30,#294044);border:1px solid #ffffff16;border-radius:9px}
+.result:first-child{background:linear-gradient(90deg,#4a4029,#273c38);box-shadow:0 0 14px #f5ce7522}
+#toast{background:#102126bb;border:1px solid #c49b5a88;border-radius:20px;padding:5px 12px;box-shadow:0 3px 12px #0005;backdrop-filter:blur(5px)}
+.settingsContent{background:linear-gradient(145deg,#172b30,#263f40);border-color:#b18e59}
+.settingsTabs button.active{box-shadow:0 0 0 3px #f2bd5933}
+@media(max-width:600px){
+ .panel{padding:20px 16px;border-radius:15px}
+ .logo{letter-spacing:2px}
+ #topHud{box-shadow:0 3px 0 #101a1b,0 6px 15px #0006}
+}
 </style>
 </head>
 <body>
@@ -394,6 +464,7 @@ function drawTrack(s){
  strokeSegments('rgba(36,65,31,.42)',178,true);
  strokeSegments('#d7bd82',158);
  strokeSegments('#a77f50',148);
+ strokeSegments('#e8d5a5',144);
  ctx.save();strokeSegments(ctx.createPattern(asphaltTexture,'repeat'),138);ctx.restore();
  traceTrack(s);ctx.strokeStyle='rgba(255,239,190,.62)';ctx.lineWidth=2.5;ctx.setLineDash([16,25]);ctx.stroke();ctx.setLineDash([]);
  traceTrack(s);ctx.strokeStyle='rgba(95,67,39,.28)';ctx.lineWidth=1.5;ctx.setLineDash([3,18]);ctx.stroke();ctx.setLineDash([]);
